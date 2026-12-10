@@ -264,7 +264,7 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
               type="text"
               value={localQ}
               onChange={(e) => setLocalQ(e.target.value)}
-              placeholder="输入CVE-ID、AVD-ID、厂商、组件名、CWE编号或漏洞关键词（如Tomcat / Next.js / CWE-78）..."
+              placeholder="输入CVE-ID、AVD-ID、厂商、组件名、CWE编号或漏洞关键词（如Tomcat/Next.js/CWE-78）..."
               className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all"
             />
           </div>
@@ -760,10 +760,10 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                <th className="py-3 pl-5 pr-3">CVE / AVD编号</th>
+                <th className="py-3 pl-5 pr-3">CVE/AVD编号</th>
                 <th className="py-3 px-3">漏洞名称与受影响组件</th>
                 <th className="py-3 px-3">等级</th>
-                <th className="py-3 px-3">CVSS V3 / V2</th>
+                <th className="py-3 px-3">CVSS V3/V2</th>
                 <th className="py-3 px-3">EPSS概率</th>
                 <th className="py-3 px-3">威胁与PoC证据</th>
                 <th className="py-3 pl-3 pr-5 text-right">披露/更新</th>

@@ -37,8 +37,8 @@ interface AiStudioViewProps {
 }
 
 const RULE_TYPES = [
-  { id: 'waf_modsec', label: 'WAF / ModSecurity防护规则', ext: 'conf' },
-  { id: 'suricata', label: 'Suricata / Snort IDS流量规则', ext: 'rules' },
+  { id: 'waf_modsec', label: 'WAF/ModSecurity防护规则', ext: 'conf' },
+  { id: 'suricata', label: 'Suricata/Snort IDS流量规则', ext: 'rules' },
   { id: 'nuclei', label: 'Nuclei无害化资产检测模板', ext: 'yaml' },
   { id: 'sigma', label: 'Sigma SIEM日志检测规则', ext: 'yml' },
   { id: 'python_audit', label: 'Python自动化合规巡检脚本', ext: 'py' },
@@ -359,7 +359,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
           </div>
           <h2 className="text-lg font-bold">基于漏洞情报与PoC自动生成检测/防护规则与脚本</h2>
           <p className="text-xs text-indigo-100/85 leading-relaxed">
-            支持对接DeepSeek / OpenAI/通义千问/本地Ollama等OpenAI兼容大模型通道，自动输出ModSecurity WAF虚拟补丁、Suricata IDS规则、Nuclei无害检测模板、Sigma日志规则及Python合规巡检脚本，结果持久化至PostgreSQL。
+            支持对接DeepSeek/OpenAI/通义千问/本地Ollama等OpenAI兼容大模型通道，自动输出ModSecurity WAF虚拟补丁、Suricata IDS规则、Nuclei无害检测模板、Sigma日志规则及Python合规巡检脚本，结果持久化至PostgreSQL。
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -526,7 +526,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  参考PoC / HTTP报文/漏洞通告特征（可选）
+                  参考PoC/HTTP报文/漏洞通告特征（可选）
                 </label>
                 <textarea
                   rows={4}
@@ -777,7 +777,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                       onClick={() => openEditChannel(ch)}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition-colors cursor-pointer"
                     >
-                      <Settings2 className="w-3.5 h-3.5" /> 配置API / Key
+                      <Settings2 className="w-3.5 h-3.5" /> 配置API/Key
                     </button>
                     <button
                       disabled={testingId === ch.id}
@@ -883,7 +883,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                     required
                     value={chForm.model_name}
                     onChange={(e) => setChForm({ ...chForm, model_name: e.target.value })}
-                    placeholder="如deepseek-chat / gpt-4o"
+                    placeholder="如deepseek-chat/gpt-4o"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                   />
                 </div>

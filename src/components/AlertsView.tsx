@@ -672,7 +672,7 @@ export const AlertsView: React.FC = () => {
                     checked={subForm.only_public_poc}
                     onChange={(e) => setSubForm({ ...subForm, only_public_poc: e.target.checked })}
                   />
-                  <span>必须包含公开PoC / Exploit</span>
+                  <span>必须包含公开PoC/Exploit</span>
                 </label>
               </div>
               <div>

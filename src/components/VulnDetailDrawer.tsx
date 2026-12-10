@@ -251,7 +251,7 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
               <div className="space-y-2.5">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Terminal className="w-4 h-4 text-purple-600" />
-                  分层PoC / Exploit证据链 ({detail.pocEvidences.length})
+                  分层PoC/Exploit证据链 ({detail.pocEvidences.length})
                 </h3>
                 {detail.pocEvidences.length === 0 ? (
                   <div className="text-xs text-slate-400 bg-slate-50 rounded-xl p-4 border border-slate-100">

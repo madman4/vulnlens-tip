@@ -29,7 +29,7 @@ const SYNC_METHODS = [
   '静态JSON直链',
   '静态CSV直链',
   '每日CSV.GZ直链',
-  '静态ZIP / JSON直链',
+  '静态ZIP/JSON直链',
   'REST API (自定义Header)',
 ];
 
@@ -401,7 +401,7 @@ export const SyncCenterView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">数据源地址 (Git / HTTP URL) *</label>
+                <label className="block font-semibold text-slate-700 mb-1">数据源地址 (Git/HTTP URL) *</label>
                 <input
                   required
                   value={form.source_url}
