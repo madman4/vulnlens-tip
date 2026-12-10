@@ -570,7 +570,7 @@ app.get('/api/vulnerabilities', async (req, res, next) => {
       q = '', severity = '', is_kev = '', has_public_exploit = '',
       is_remotely_exploitable = '', is_solvable = '', poc_source = '',
       ecosystem = '', vendor = '', cvss_min = '', epss_min = '',
-      venn_region = '', range = '', sort = 'published_desc',
+      venn_region = '', range = '', date_from = '', date_to = '', sort = 'published_desc',
       page = '1', pageSize = '15',
     } = req.query;
 
@@ -623,9 +623,19 @@ app.get('/api/vulnerabilities', async (req, res, next) => {
       };
       if (regionMap[venn_region]) where.push(`(${regionMap[venn_region]})`);
     }
-    if (range && ['day', 'week', 'month', 'quarter', 'year'].includes(range)) {
+    const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+    if (DATE_ISO_RE.test(String(date_from)) || DATE_ISO_RE.test(String(date_to))) {
+      if (DATE_ISO_RE.test(String(date_from))) {
+        params.push(String(date_from));
+        where.push(`published_date >= $${p++}`);
+      }
+      if (DATE_ISO_RE.test(String(date_to))) {
+        params.push(String(date_to));
+        where.push(`published_date <= $${p++}`);
+      }
+    } else if (range && ['day', 'week', 'month', 'quarter', 'year'].includes(range)) {
       const cfg = await getRangeConfig(range);
-      params.push(cfg.startDate);
+      params.push(cfg.dynamicStartDate);
       where.push(`published_date >= $${p++}`);
     }
 
@@ -641,8 +651,29 @@ app.get('/api/vulnerabilities', async (req, res, next) => {
     const limit = Math.min(100, Math.max(5, parseInt(pageSize, 10) || 15));
     const offset = (pageNum - 1) * limit;
 
-    const countRes = await pool.query(`SELECT COUNT(*)::int AS c FROM vulnerabilities ${whereSql}`, params);
-    const total = countRes.rows[0].c;
+    const summaryRes = await pool.query(
+      `SELECT
+         COUNT(*)::int AS total,
+         SUM(CASE WHEN severity = 'CRITICAL' THEN 1 ELSE 0 END)::int AS critical,
+         SUM(CASE WHEN severity = 'HIGH' THEN 1 ELSE 0 END)::int AS high,
+         SUM(CASE WHEN severity = 'MEDIUM' THEN 1 ELSE 0 END)::int AS medium,
+         SUM(CASE WHEN severity = 'LOW' THEN 1 ELSE 0 END)::int AS low,
+         SUM(CASE WHEN is_kev = 1 THEN 1 ELSE 0 END)::int AS kev,
+         SUM(CASE WHEN has_public_exploit = 1 THEN 1 ELSE 0 END)::int AS exploitable
+       FROM vulnerabilities ${whereSql}`,
+      params
+    );
+    const s = summaryRes.rows[0] || {};
+    const summary = {
+      total: s.total || 0,
+      critical: s.critical || 0,
+      high: s.high || 0,
+      medium: s.medium || 0,
+      low: s.low || 0,
+      kev: s.kev || 0,
+      exploitable: s.exploitable || 0,
+    };
+    const total = summary.total;
 
     const dataParams = [...params, limit, offset];
     const itemsRes = await pool.query(
@@ -661,7 +692,7 @@ app.get('/api/vulnerabilities', async (req, res, next) => {
       sources: Array.isArray(row.sources_json) ? row.sources_json : [],
     }));
 
-    res.json({ total, page: pageNum, pageSize: limit, totalPages: Math.ceil(total / limit), items });
+    res.json({ total, summary, page: pageNum, pageSize: limit, totalPages: Math.ceil(total / limit), items });
   } catch (err) {
     next(err);
   }
@@ -698,12 +729,35 @@ app.get('/api/vulnerabilities/:cveId', async (req, res, next) => {
   }
 });
 
-// 5. Vendors Leaderboard
-app.get('/api/vendors', async (_req, res, next) => {
+// 5. Vendors Leaderboard (supports optional day/week/month/quarter/year or exact date_from/date_to)
+app.get('/api/vendors', async (req, res, next) => {
   try {
-    const [vendorsRes, ecoRes] = await Promise.all([
-      pool.query(`
-        SELECT vendor,
+    const { range = '', date_from = '', date_to = '' } = req.query;
+    const where = [];
+    const params = [];
+    let p = 1;
+
+    const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+    if (DATE_ISO_RE.test(String(date_from)) || DATE_ISO_RE.test(String(date_to))) {
+      if (DATE_ISO_RE.test(String(date_from))) {
+        params.push(String(date_from));
+        where.push(`published_date >= $${p++}`);
+      }
+      if (DATE_ISO_RE.test(String(date_to))) {
+        params.push(String(date_to));
+        where.push(`published_date <= $${p++}`);
+      }
+    } else if (range && ['day', 'week', 'month', 'quarter', 'year'].includes(String(range))) {
+      const cfg = await getRangeConfig(String(range));
+      params.push(cfg.dynamicStartDate);
+      where.push(`published_date >= $${p++}`);
+    }
+
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+    const [vendorsRes, ecoRes, summaryRes] = await Promise.all([
+      pool.query(
+        `SELECT vendor,
           COUNT(*)::int AS total,
           SUM(CASE WHEN severity = 'CRITICAL' THEN 1 ELSE 0 END)::int AS critical,
           SUM(CASE WHEN severity = 'HIGH' THEN 1 ELSE 0 END)::int AS high,
@@ -712,11 +766,44 @@ app.get('/api/vendors', async (_req, res, next) => {
           ROUND(AVG(cvss_v3_score)::numeric, 1)::float AS "avgCvss",
           MAX(published_date) AS "latestDate"
         FROM vulnerabilities
-        GROUP BY vendor ORDER BY critical DESC, total DESC
-      `),
-      pool.query(`SELECT ecosystem, COUNT(*)::int AS count FROM vulnerabilities GROUP BY ecosystem ORDER BY count DESC`),
+        ${whereSql}
+        GROUP BY vendor ORDER BY total DESC, critical DESC
+        LIMIT 150`,
+        params
+      ),
+      pool.query(
+        `SELECT ecosystem, COUNT(*)::int AS count
+         FROM vulnerabilities
+         ${whereSql}
+         GROUP BY ecosystem ORDER BY count DESC`,
+        params
+      ),
+      pool.query(
+        `SELECT
+           COUNT(*)::int AS total,
+           SUM(CASE WHEN severity = 'CRITICAL' THEN 1 ELSE 0 END)::int AS critical,
+           SUM(CASE WHEN severity = 'HIGH' THEN 1 ELSE 0 END)::int AS high,
+           SUM(CASE WHEN severity = 'MEDIUM' THEN 1 ELSE 0 END)::int AS medium,
+           SUM(CASE WHEN severity = 'LOW' THEN 1 ELSE 0 END)::int AS low,
+           SUM(CASE WHEN is_kev = 1 THEN 1 ELSE 0 END)::int AS kev
+         FROM vulnerabilities
+         ${whereSql}`,
+        params
+      ),
     ]);
-    res.json({ vendors: vendorsRes.rows, ecosystems: ecoRes.rows });
+    const s = summaryRes.rows[0] || { total: 0, critical: 0, high: 0, medium: 0, low: 0, kev: 0 };
+    res.json({
+      vendors: vendorsRes.rows,
+      ecosystems: ecoRes.rows,
+      summary: {
+        total: s.total || 0,
+        critical: s.critical || 0,
+        high: s.high || 0,
+        medium: s.medium || 0,
+        low: s.low || 0,
+        kev: s.kev || 0,
+      },
+    });
   } catch (err) {
     next(err);
   }

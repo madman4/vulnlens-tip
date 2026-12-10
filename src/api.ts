@@ -51,8 +51,19 @@ export function fetchDashboard(range: TimeRange): Promise<DashboardData> {
   return fetchJson<DashboardData>(`/api/dashboard?range=${encodeURIComponent(range)}`);
 }
 
+export interface VulnListSummary {
+  total: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  kev: number;
+  exploitable: number;
+}
+
 export function fetchVulnerabilities(filters: VulnFilterState): Promise<{
   total: number;
+  summary?: VulnListSummary;
   page: number;
   pageSize: number;
   totalPages: number;
@@ -71,6 +82,8 @@ export function fetchVulnerabilities(filters: VulnFilterState): Promise<{
   if (filters.cvss_min) params.set('cvss_min', filters.cvss_min);
   if (filters.venn_region) params.set('venn_region', filters.venn_region);
   if (filters.range) params.set('range', filters.range);
+  if (filters.date_from) params.set('date_from', filters.date_from);
+  if (filters.date_to) params.set('date_to', filters.date_to);
   if (filters.sort) params.set('sort', filters.sort);
   params.set('page', String(filters.page || 1));
   params.set('pageSize', String(filters.pageSize || 15));
@@ -97,11 +110,30 @@ export function fetchVulnerabilityDetail(cveId: string): Promise<VulnerabilityDe
   return fetchJson<VulnerabilityDetail>(`/api/vulnerabilities/${encodeURIComponent(cveId)}`);
 }
 
-export function fetchVendors(): Promise<{
+export interface VendorRiskSummary {
+  total: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  kev: number;
+}
+
+export function fetchVendors(params?: {
+  range?: string;
+  date_from?: string;
+  date_to?: string;
+}): Promise<{
   vendors: VendorSummary[];
   ecosystems: Array<{ ecosystem: string; count: number }>;
+  summary?: VendorRiskSummary;
 }> {
-  return fetchJson('/api/vendors');
+  const qs = new URLSearchParams();
+  if (params?.range) qs.set('range', params.range);
+  if (params?.date_from) qs.set('date_from', params.date_from);
+  if (params?.date_to) qs.set('date_to', params.date_to);
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return fetchJson(`/api/vendors${suffix}`);
 }
 
 export function fetchSyncSources(): Promise<{ sources: SyncSource[]; logs: SyncLog[] }> {

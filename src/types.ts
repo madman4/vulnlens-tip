@@ -186,6 +186,8 @@ export interface VulnFilterState {
   cvss_min?: string;
   venn_region?: string;
   range?: TimeRange | '';
+  date_from?: string;
+  date_to?: string;
   sort?: string;
   page?: number;
   pageSize?: number;

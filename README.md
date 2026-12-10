@@ -1,1 +1,169 @@
-# cve_vuln
+# VulnHub AVD — 企业级全量漏洞情报与威胁态势平台
+
+**VulnHub AVD** 是一款参考 **阿里云漏洞库 (AVD)**、**Flashpoint Ignite** 与 **Finviz** 视觉交互打造的企业级漏洞情报管理、威胁态势分析、高危预警与 AI 防护规则生成平台。
+
+系统采用 **7 大官方开源漏洞数据源**，基于 Git 仓库增量同步 + 官方静态 CSV/JSON/ZIP 直链，**零 API Key 门槛、无请求频率限制**，全部以标准 `CVE-ID` 主键一键关联入库 PostgreSQL 16，开箱即用。
+
+---
+
+## 一、核心功能一览
+
+### 1. 漏洞态势大盘 (Vulnerability Intelligence Dashboard)
+- **应急高危跑马灯**：实时滚动提示近期高危 / CISA KEV 在野利用漏洞，悬停暂停、点击直达详情。
+- **固定核心 KPI 卡片**：历史全库漏洞总数、当前自然年（2026）累计、每日实际新增高/超危、每日实际更新漏洞数、CISA KEV & 公开 PoC 统计。
+- **动态时间维度切换**：支持按 **日 / 周 / 月 / 季度 / 年度** 切换统计口径，自动联动下方分析图表。
+- **全量历史趋势大盘**：展示 1999 年至今的总体趋势与等级堆叠曲线，内置底部可拖拽缩放时间轴（`dataZoom`）与鼠标滚轮缩放，并标注 2024 年 8 月 NVD 积压清理与重点 CNA 批量放号突增口径说明。
+- **三环概览 + 扁平化三维度交叉韦恩图**：直观统计 `Pre-NVD 待补全`、`新增`、`更新` 及 `可修复 (Solvable) × 公开利用 (Exploit) × 远程利用 (Remote)` 交叉态势，点击任意区域直接下钻筛选。
+- **月度优先处置高危态势表 & 多维度指标分布**：包含 CVSS V3、CVSS V2、EPSS 利用概率、PoC 证据链层级、漏洞等级、CWE 与 OSV 生态分布。
+
+### 2. 全局秒搜与漏洞情报库
+- 支持 `Cmd / Ctrl + K` 快捷唤起全局即时搜索（按 CVE-ID、厂商、组件、CWE、关键词检索）。
+- **实时回源补全**：搜索任意标准 `CVE-YYYY-NNNN+` 编号时，若本地库尚未收录，后端自动实时查询 `CVEProject/cvelistV5`、Google OSV 与 FIRST EPSS 并自动入库展示。
+- **全维度详情抽屉**：展示 CVSS V3/V2 评分、EPSS 利用概率、CISA KEV 标记、**Google OSV 精准受影响版本区间**、以及按实战可信度分层的 **PoC 证据链**（Tier 1 CISA KEV → Tier 2 Nuclei/Exploit-DB → Tier 3 PoC-in-GitHub）。
+
+### 3. 厂商与技术生态风险 (Vendors & OSV)
+- **Finviz 风格厂商漏洞热力图 (Treemap)**：深碳灰底框 + 7 级高/超危占比发散色阶（红高危 → 灰中性 → 绿低危），色块面积代表漏洞规模，支持按 **漏洞总数 / 超高危 / KEV 在野 / 公开 PoC** 切换维度、一键隐藏 `Unknown` 及切换 `Top 40 / 60 / 100`，点击色块直接下钻查看该厂商全部 CVE。
+- **OSV 开源生态分布**：统计 `npm`、`PyPI`、`Go`、`Maven`、`NuGet`、`Packagist`、`RubyGems`、`crates.io` 等生态受影响漏洞规模。
+
+### 4. 高危漏洞预警订阅中心
+- 支持 **钉钉、飞书、企业微信、短信、邮件** 5 大通知通道。
+- 支持自定义触发条件（如仅推送超危 / CISA KEV / 高 EPSS / 特定厂商或组件）、一键测试推送与完整 `alert_logs` 推送审计。
+
+### 5. AI 安全规则工坊 (AI Defense Studio)
+- 支持接入 **DeepSeek、OpenAI、通义千问 (Qwen)、Google Gemini、本地 Ollama** 及任意 OpenAI 兼容接口。
+- 每个通道独立启停开关、统一 API/Key 配置框、**实时连通性测试与错误分类诊断**（401/402/404/429/超时/网络不可达）。
+- 支持一次勾选多种规则类型（**WAF / ModSecurity、Suricata / Snort IDS、Nuclei YAML 模板、Sigma SIEM 日志规则、Python 自动化合规巡检脚本**），按任务队列依次执行并实时展示 `PENDING / RUNNING / OK / 已入库复用 / FAILED` 状态。
+- 生成的规则自动持久化至 PostgreSQL `ai_generated_rules` 表，同一 CVE + 规则类型自动命中缓存复用，避免重复消耗 Token。
+
+### 6. 数据源配置与维护中心
+- 可视化管理 7 大官方数据源与自定义源，支持 Cron 同步周期配置、启停开关、手动触发全量/增量同步及 `sync_logs` 同步历史追踪。
+
+### 7. 账号认证、登录审计与实时系统监控
+- **真实账号体系**：支持新账号注册与密码登录、服务端动态 SVG 图形验证码、`scrypt` 随机加盐密码存储、SHA-256 令牌会话管理与完整 `login_audit_logs` 访问审计。
+- **左下角实时运行监控**：每 10 秒实时采集展示宿主机/容器 **CPU 占用率、内存占用、PostgreSQL 实时磁盘存储大小、当前在线人数**。
+
+---
+
+## 二、7 大官方真实数据源与数据规模
+
+所有数据均直接拉取自官方权威源，**零模拟数据**，通过 `cve_id` 主键关联：
+
+| 数据源 | 官方仓库 / 直链 | 作用维度 | 实测入库规模 |
+| :--- | :--- | :--- | :--- |
+| **CVEProject / cvelistV5** | `https://github.com/CVEProject/cvelistV5` | 1999 年至今全量 CVE 主表、CVSS V3/V2、CWE、厂商与受影响产品 | **424,661** 条 CVE（1999 ~ 2026） |
+| **Google OSV** | `https://github.com/google/osv.dev` | 精准开源组件版本影响区间与修复版本（8 大主流生态） | **65,799** 条去重版本区间 |
+| **CISA KEV** | `https://www.cisa.gov/known-exploited-vulnerabilities-catalog` | 美国 CISA 官方确认的在野已利用高危漏洞目录 | **1,821** 条在野利用记录 |
+| **FIRST EPSS** | `https://www.first.org/epss/` | 未来 30 天内被实战利用的概率预测与百分位 | **423,977** 条实时评分 |
+| **Exploit-DB** | `https://gitlab.com/exploit-database/exploitdb` | 经典漏洞利用代码（EDB）索引关联 | **33,237** 条利用映射 |
+| **Nuclei Templates** | `https://github.com/projectdiscovery/nuclei-templates` | ProjectDiscovery 官方无害化自动化检测模板 | **4,955** 条检测模板 |
+| **PoC-in-GitHub** | `https://github.com/nomi-sec/PoC-in-GitHub` | GitHub 公开 PoC / EXP 仓库实时汇总 | **19,133** 条公开 PoC |
+
+---
+
+## 三、技术架构与目录结构
+
+```mermaid
+flowchart LR
+  User["浏览器 (React 19 + TypeScript + Tailwind v4 + ECharts 5)"] --> Nginx["Nginx 1.27 (:8080)"]
+  Nginx -->|/api/*| Backend["Node.js 22 + Express 5 (:3001)"]
+  Backend --> PG["PostgreSQL 16 (:5432)"]
+  Ingest["Python 3 同步引擎 (real_ingest.py)"] -->|7 源解析入库| PG
+  Backend -->|AI 规则生成| LLM["DeepSeek / OpenAI / Qwen / Gemini / Ollama"]
+  Backend -->|预警推送| Channels["钉钉 / 飞书 / 企微 / 短信 / 邮件"]
+```
+
+### 目录结构
+```text
+cve_vuln/
+├── docker-compose.yml           # PostgreSQL 16 + Backend + Frontend 容器编排
+├── Dockerfile.backend           # Node.js 22 后端镜像
+├── Dockerfile.frontend          # Vite 构建 + Nginx 1.27 静态托管与反代
+├── nginx.conf                   # Nginx 路由、API 反向代理与安全响应头
+├── server/
+│   ├── db.js                    # PostgreSQL 连接池与全量表结构初始化
+│   ├── index.js                 # Express 5 REST API 入口
+│   ├── sync/
+│   │   ├── real_ingest.py       # 7 大官方数据源全量/分阶段解析入库脚本
+│   │   └── runSync.js           # 同步任务调度与状态记录
+│   └── services/
+│       ├── aiRuleEngine.js      # AI 安全规则生成与数据库缓存引擎
+│       ├── alertEngine.js       # 5 通道高危预警分发引擎
+│       ├── authService.js       # 账号认证、SVG 验证码、会话与审计服务
+│       ├── liveCveLookup.js     # 缺失 CVE 实时回源查询与自动入库
+│       └── securityGuard.js     # SSRF 防护、密钥脱敏、管理鉴权中间件
+└── src/
+    ├── App.tsx                  # 主布局、全局搜索、实时时钟与系统监控卡片
+    ├── api.ts                   # 前端 API 客户端封装
+    ├── types.ts                 # TypeScript 类型定义
+    └── components/
+        ├── DashboardView.tsx    # 态势大盘（趋势图、三环图、韦恩图、扇形图）
+        ├── VulnLibraryView.tsx  # 漏洞情报库与多维检索列表
+        ├── VulnDetailDrawer.tsx # 漏洞详情抽屉（OSV 版本区间 + PoC 证据链）
+        ├── VendorsView.tsx      # Finviz 风格厂商风险热力树图 + OSV 生态
+        ├── AlertsView.tsx       # 5 通道高危预警订阅管理
+        ├── AiStudioView.tsx     # AI 规则工坊（批量任务队列 + 通道配置）
+        ├── SyncCenterView.tsx   # 数据源配置与同步维护中心
+        ├── AuthModal.tsx        # 账号登录与注册弹窗
+        └── SecurityAuditView.tsx# 账号清单与登录访问安全审计日志
+```
+
+---
+
+## 四、快速开始（部署与使用）
+
+### 环境要求
+- Docker & Docker Compose
+- （仅全量同步数据需要）Python 3.10+ 及 `psycopg2-binary`
+
+### 1. 一键启动容器服务
+```bash
+git clone <your-repo-url>
+cd cve_vuln
+docker compose up -d --build
+```
+
+启动完成后访问：
+- **Web 控制台**：`http://localhost:8080`
+- **后端 API**：`http://127.0.0.1:3001/api/health`
+- **PostgreSQL**：`127.0.0.1:5432`（默认库 `vulnhub`，用户/密码 `vulnhub` / `vulnhub_pg_2026`）
+
+### 2. 同步 7 大官方真实漏洞数据
+首次部署完成后，执行官方数据全量拉取与入库（数据缓存下载至本地 `data/feeds/`，已加入 `.gitignore`）：
+```bash
+pip install psycopg2-binary
+python3 server/sync/real_ingest.py --stage all
+```
+也支持按阶段单独更新（例如每日增量刷新 EPSS / KEV / Nuclei）：
+```bash
+python3 server/sync/real_ingest.py --stage kev
+python3 server/sync/real_ingest.py --stage epss
+python3 server/sync/real_ingest.py --stage poc
+python3 server/sync/real_ingest.py --stage osv
+```
+或直接在页面 **「数据源配置中心」** 中配置 Cron 周期并点击手动同步。
+
+### 3. 默认账号与注册
+- 初始管理员账号：`admin` / `Admin@2026`
+- 可在右上角点击 **「登录 / 注册」** 直接注册新账号（含图形验证码与审计日志记录）。
+
+---
+
+## 五、环境变量配置（可选）
+
+生产环境部署时可在 `docker-compose.yml` 或 `.env` 中配置以下安全项：
+
+| 变量名 | 说明 | 默认值 |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | PostgreSQL 连接串 | `postgresql://vulnhub:vulnhub_pg_2026@postgres:5432/vulnhub` |
+| `ADMIN_API_TOKEN` | 开启后，修改数据源/预警/AI 通道等写接口需携带 `Authorization: Bearer <token>` | 未设置（本地内网免密模式） |
+| `CORS_ORIGINS` | 允许跨域访问的前端 Origin 列表（逗号分隔） | `http://localhost:8080,http://127.0.0.1:8080` |
+
+---
+
+## 六、安全设计要点
+
+- **防 SQL 注入**：全库查询 100% 采用 `pg` 参数化绑定（`$1, $2...`），严禁拼接用户输入。
+- **防 SSRF 攻击**：所有对外请求（AI 接口、预警 Webhook、自定义数据源）均通过 `assertSafeOutboundUrl` 拦截内网 IP / 云元数据地址（`169.254.169.254` 等）。
+- **防密钥外带与泄露**：AI API Key、预警 Webhook Secret 返回前端前强制掩码脱敏；修改 AI Base URL 时禁止复用已存密钥发起测试请求。
+- **防 XSS 与点击劫持**：外部链接统一经 `safeUrl.ts` 校验协议（拦截 `javascript:` / `data:`），Nginx 启用 `X-Frame-Options`、`X-Content-Type-Options`、`Referrer-Policy` 等安全响应头。
+- **最小端口暴露**：PostgreSQL 与后端 API 默认仅绑定 `127.0.0.1`，对外统一由 Nginx 暴露。
