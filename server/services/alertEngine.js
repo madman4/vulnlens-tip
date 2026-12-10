@@ -1,0 +1,205 @@
+import crypto from 'node:crypto';
+import { pool } from '../db.js';
+import { assertSafeOutboundUrl } from './securityGuard.js';
+
+function buildAlertPayload(channelType, vuln, config = {}) {
+  const kevTag = vuln.is_kev ? '【CISA KEV 在野活跃利用】' : '';
+  const epssPct = `${((vuln.epss_score || 0) * 100).toFixed(1)}%`;
+  const markdownText =
+    `### 🚨 高危漏洞预警 ${kevTag}\n` +
+    `- **漏洞编号**: ${vuln.cve_id} (${vuln.avd_id || ''})\n` +
+    `- **漏洞标题**: ${vuln.title}\n` +
+    `- **风险等级**: ${vuln.severity} (CVSS V3: ${vuln.cvss_v3_score ?? 'N/A'} | EPSS: ${epssPct})\n` +
+    `- **影响组件**: ${vuln.vendor} / ${vuln.product} (${vuln.ecosystem})\n` +
+    `- **披露日期**: ${vuln.published_date}\n` +
+    `- **修复建议**: ${vuln.remediation || '请及时关注厂商安全补丁并配置 WAF 防护。'}`;
+
+  switch (channelType) {
+    case 'dingtalk':
+      return {
+        msgtype: 'markdown',
+        markdown: {
+          title: `[VulnHub预警] ${vuln.cve_id} ${vuln.severity}`,
+          text: markdownText,
+        },
+        at: { isAtAll: Boolean(config.atAll) },
+      };
+    case 'feishu':
+      return {
+        msg_type: 'interactive',
+        card: {
+          header: {
+            template: vuln.severity === 'CRITICAL' ? 'red' : 'orange',
+            title: { tag: 'plain_text', content: `🚨 高危漏洞预警：${vuln.cve_id} (${vuln.severity})` },
+          },
+          elements: [
+            { tag: 'markdown', content: markdownText },
+          ],
+        },
+      };
+    case 'wecom':
+      return {
+        msgtype: 'markdown',
+        markdown: { content: markdownText },
+      };
+    case 'sms':
+      return {
+        provider: config.provider || 'AliyunSMS',
+        signName: config.signName || 'VulnHub安全中心',
+        phones: config.phones || '',
+        content: `【VulnHub高危预警】${vuln.cve_id}(${vuln.severity}, CVSS ${vuln.cvss_v3_score ?? '-'}) 影响 ${vuln.vendor} ${vuln.product}，请立即登录平台排查处置。`,
+      };
+    case 'email':
+    default:
+      return {
+        smtpHost: config.smtpHost || 'smtp.example.com',
+        from: config.from || 'soc-alert@company.com',
+        to: config.to || 'secops@company.com',
+        subject: `[VulnHub 高危预警][${vuln.severity}] ${vuln.cve_id} - ${vuln.title}`,
+        body: markdownText,
+      };
+  }
+}
+
+function signDingTalkUrl(webhook, secret) {
+  if (!secret) return webhook;
+  const timestamp = Date.now();
+  const stringToSign = `${timestamp}\n${secret}`;
+  const hmac = crypto.createHmac('sha256', secret).update(stringToSign).digest('base64');
+  const sign = encodeURIComponent(hmac);
+  const sep = webhook.includes('?') ? '&' : '?';
+  return `${webhook}${sep}timestamp=${timestamp}&sign=${sign}`;
+}
+
+export async function dispatchToChannel(channel, vuln, subscriptionId = null) {
+  const config = channel.config_json || {};
+  const payload = buildAlertPayload(channel.channel_type, vuln, config);
+  const payloadPreview = JSON.stringify(payload, null, 2);
+
+  const isWebhookType = ['dingtalk', 'feishu', 'wecom'].includes(channel.channel_type);
+  const webhook = config.webhook || '';
+  const isRealWebhook =
+    isWebhookType &&
+    webhook.startsWith('http') &&
+    !webhook.includes('DEMO_TOKEN') &&
+    !webhook.includes('DEMO_HOOK') &&
+    !webhook.includes('DEMO_KEY');
+
+  let status = 'SIMULATED_OK';
+  let responseDetail = '';
+
+  if (isRealWebhook) {
+    try {
+      await assertSafeOutboundUrl(webhook, { channelType: channel.channel_type });
+      const targetUrl =
+        channel.channel_type === 'dingtalk' ? signDingTalkUrl(webhook, config.secret) : webhook;
+      const res = await fetch(targetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+      const text = await res.text();
+      status = res.ok ? 'SENT_OK' : 'FAILED';
+      responseDetail = `HTTP ${res.status}: ${text.slice(0, 240)}`;
+    } catch (err) {
+      status = 'FAILED';
+      responseDetail = `Network error: ${err.message}`;
+    }
+  } else {
+    status = 'SIMULATED_OK';
+    responseDetail =
+      channel.channel_type === 'sms'
+        ? `短信模板已组装就绪（目标号码: ${config.phones || '未填'}），配置真实网关凭据后自动下发`
+        : channel.channel_type === 'email'
+        ? `邮件内容已组装就绪（收件人: ${config.to || '未填'}），配置真实 SMTP 凭据后自动发信`
+        : '演示 Webhook 通道：已完成消息签名与卡片组装（替换为真实 Webhook 后将实时推送至群聊）';
+  }
+
+  await pool.query(
+    `INSERT INTO alert_logs (subscription_id, channel_id, channel_type, cve_id, title, status, response_detail, payload_preview)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      subscriptionId,
+      channel.id,
+      channel.channel_type,
+      vuln.cve_id,
+      vuln.title,
+      status,
+      responseDetail,
+      payloadPreview,
+    ]
+  );
+
+  await pool.query(
+    `UPDATE alert_channels SET last_test_at = NOW(), last_test_status = $1 WHERE id = $2`,
+    [status, channel.id]
+  );
+
+  return { channelId: channel.id, channelType: channel.channel_type, status, responseDetail, payload };
+}
+
+export async function runSubscriptionDispatch(subscriptionId) {
+  const { rows: subRows } = await pool.query('SELECT * FROM alert_subscriptions WHERE id = $1', [
+    subscriptionId,
+  ]);
+  if (!subRows.length) throw new Error('Subscription not found');
+  const sub = subRows[0];
+
+  const where = [];
+  const params = [];
+  let idx = 1;
+
+  if (sub.severities && sub.severities.length) {
+    where.push(`severity = ANY($${idx++})`);
+    params.push(sub.severities);
+  }
+  if (sub.only_kev) where.push('is_kev = 1');
+  if (sub.only_public_poc) where.push('has_public_exploit = 1');
+  if (sub.min_cvss > 0) {
+    where.push(`cvss_v3_score >= $${idx++}`);
+    params.push(sub.min_cvss);
+  }
+  if (sub.min_epss > 0) {
+    where.push(`epss_score >= $${idx++}`);
+    params.push(sub.min_epss);
+  }
+  if (sub.vendor_keywords && sub.vendor_keywords.length) {
+    const kwConds = sub.vendor_keywords.map((kw) => {
+      params.push(`%${kw}%`);
+      const p = `$${idx++}`;
+      return `(vendor ILIKE ${p} OR product ILIKE ${p} OR title ILIKE ${p})`;
+    });
+    where.push(`(${kwConds.join(' OR ')})`);
+  }
+
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const { rows: matchedVulns } = await pool.query(
+    `SELECT * FROM vulnerabilities ${whereSql} ORDER BY published_date DESC, cvss_v3_score DESC LIMIT 3`,
+    params
+  );
+
+  if (!matchedVulns.length) {
+    return { matchedCount: 0, dispatches: [] };
+  }
+
+  const channelIds = sub.channel_ids || [];
+  if (!channelIds.length) {
+    return { matchedCount: matchedVulns.length, dispatches: [], note: 'No channels bound to this subscription' };
+  }
+
+  const { rows: channels } = await pool.query(
+    'SELECT * FROM alert_channels WHERE id = ANY($1) AND enabled = TRUE',
+    [channelIds]
+  );
+
+  const dispatches = [];
+  for (const vuln of matchedVulns) {
+    for (const ch of channels) {
+      const r = await dispatchToChannel(ch, vuln, sub.id);
+      dispatches.push({ cveId: vuln.cve_id, ...r });
+    }
+  }
+
+  return { matchedCount: matchedVulns.length, dispatches };
+}

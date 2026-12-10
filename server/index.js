@@ -1,0 +1,1465 @@
+import express from 'express';
+import cors from 'cors';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { initSchema, pool, waitForDatabase } from './db.js';
+import { triggerSync } from './sync/runSync.js';
+import { dispatchToChannel, runSubscriptionDispatch } from './services/alertEngine.js';
+import { generateSecurityRule } from './services/aiRuleEngine.js';
+import { extractExactCveId, fetchAndIngestLiveCve } from './services/liveCveLookup.js';
+import {
+  assertSafeOutboundUrl,
+  isValidHttpUrl,
+  maskAlertConfig,
+  maskSecret,
+  requireAdminAuth,
+} from './services/securityGuard.js';
+import {
+  consumeCaptcha,
+  createCaptcha,
+  createSession,
+  ensureDefaultAdmin,
+  getClientMeta,
+  getSessionUser,
+  hashPassword,
+  recordLoginAudit,
+  revokeSession,
+  sanitizeUser,
+  verifyPassword,
+} from './services/authService.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, cb) => {
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+      return cb(new Error('CORS origin not allowed'));
+    },
+  })
+);
+app.use(express.json({ limit: '1mb' }));
+
+async function getAnchorDate() {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  // Pick the latest complete published day (>= 20 CVEs) so partial UTC midnight snapshots don't yield 0-count daily cards/Venn
+  const { rows } = await pool.query(
+    `SELECT published_date AS max_date
+     FROM vulnerabilities
+     WHERE published_date <= $1
+     GROUP BY published_date
+     HAVING COUNT(*) >= 20
+     ORDER BY published_date DESC
+     LIMIT 1`,
+    [todayIso]
+  );
+  return rows[0]?.max_date || todayIso;
+}
+
+function shiftDate(isoDate, deltaDays) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+async function getRangeConfig(range) {
+  const anchor = await getAnchorDate();
+  const calYear = parseInt(anchor.slice(0, 4), 10) || 2026;
+  const calMonth = anchor.slice(0, 7); // e.g. '2026-12'
+  const yearStart = `${calYear}-01-01`;
+  const monthStart = `${calMonth}-01`;
+  const prevYearStart = `${calYear - 1}-01-01`;
+  const prevYearEnd = `${calYear - 1}${anchor.slice(4)}`;
+  const elapsedDays = Math.max(
+    1,
+    Math.floor((new Date(`${anchor}T00:00:00Z`).getTime() - new Date(`${yearStart}T00:00:00Z`).getTime()) / 86400000) + 1
+  );
+
+  const validRange = ['day', 'week', 'month', 'quarter', 'year'].includes(range) ? range : 'year';
+  const dynamicStartMap = {
+    day: anchor,
+    week: shiftDate(anchor, -6),
+    month: shiftDate(anchor, -29),
+    quarter: shiftDate(anchor, -89),
+    year: yearStart,
+  };
+  const dynamicLabelMap = {
+    day: '当日 (24小时)',
+    week: '近 7 天',
+    month: '近 30 天',
+    quarter: '近 90 天 (季度)',
+    year: `${calYear} 自然年`,
+  };
+  const bucketLabels = {
+    day: '按日维度 (1999-2026 全量)',
+    week: '按周维度 (1999-2026 全量)',
+    month: '按月维度 (1999-2026 全量)',
+    quarter: '按季度维度 (1999-2026 全量)',
+    year: '按年度维度 (1999-2026 全量)',
+  };
+
+  return {
+    range: validRange,
+    label: bucketLabels[validRange],
+    calendarYear: calYear,
+    calendarMonth: calMonth,
+    monthStart,
+    days: elapsedDays,
+    startDate: yearStart,
+    prevStartDate: prevYearStart,
+    prevEndDate: prevYearEnd,
+    dynamicStartDate: dynamicStartMap[validRange],
+    dynamicLabel: dynamicLabelMap[validRange],
+    bucket: validRange,
+    anchor,
+  };
+}
+
+function buildRingBreakdown(rows) {
+  const counts = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+  let total = 0;
+  for (const r of rows) {
+    const c = Number(r.c);
+    if (counts[r.severity] !== undefined) counts[r.severity] = c;
+    total += c;
+  }
+  return {
+    total,
+    breakdown: [
+      { key: 'CRITICAL', name: '超危', count: counts.CRITICAL, pct: total ? Math.round((counts.CRITICAL / total) * 100) : 0 },
+      { key: 'HIGH', name: '高危', count: counts.HIGH, pct: total ? Math.round((counts.HIGH / total) * 100) : 0 },
+      { key: 'MEDIUM', name: '中危', count: counts.MEDIUM, pct: total ? Math.round((counts.MEDIUM / total) * 100) : 0 },
+      { key: 'LOW', name: '低危', count: counts.LOW, pct: total ? Math.round((counts.LOW / total) * 100) : 0 },
+    ],
+  };
+}
+
+// Health check
+app.get('/api/health', async (_req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT NOW() AS now, (SELECT COUNT(*)::int FROM vulnerabilities) AS vuln_count');
+    res.json({ status: 'ok', database: 'PostgreSQL 16', ...rows[0] });
+  } catch (err) {
+    res.status(500).json({ status: 'error', error: err.message });
+  }
+});
+
+// Real-time System Metrics (CPU, Memory, PG Storage Size, Online Users)
+let prevCpuSnap = os.cpus().map((c) => ({ ...c.times }));
+function sampleCpuPercent() {
+  const cur = os.cpus();
+  let idleDelta = 0;
+  let totalDelta = 0;
+  for (let i = 0; i < cur.length; i++) {
+    const prev = prevCpuSnap[i] || cur[i].times;
+    const now = cur[i].times;
+    const idle = now.idle - prev.idle;
+    const total =
+      (now.user - prev.user) +
+      (now.nice - prev.nice) +
+      (now.sys - prev.sys) +
+      (now.irq - prev.irq) +
+      idle;
+    idleDelta += idle;
+    totalDelta += total;
+  }
+  prevCpuSnap = cur.map((c) => ({ ...c.times }));
+  if (totalDelta <= 0) {
+    const load1 = os.loadavg()[0] || 0;
+    return Math.min(100, Math.max(1, Math.round((load1 / Math.max(1, cur.length)) * 100)));
+  }
+  return Math.min(100, Math.max(0, Math.round(((totalDelta - idleDelta) / totalDelta) * 100)));
+}
+
+const activeVisitors = new Map();
+app.get('/api/system/metrics', async (req, res, next) => {
+  try {
+    const { ip } = getClientMeta(req);
+    const nowMs = Date.now();
+    activeVisitors.set(ip, nowMs);
+    for (const [k, ts] of activeVisitors.entries()) {
+      if (nowMs - ts > 120000) activeVisitors.delete(k);
+    }
+
+    const totalMem = os.totalmem();
+    const freeMem = os.freemem();
+    const usedMem = totalMem - freeMem;
+    const memPct = Math.round((usedMem / totalMem) * 100);
+    const cpuPct = sampleCpuPercent();
+
+    const { rows } = await pool.query(`
+      SELECT
+        pg_size_pretty(pg_database_size(current_database())) AS db_size,
+        pg_database_size(current_database())::bigint AS db_bytes,
+        (SELECT COUNT(DISTINCT user_id)::int FROM user_sessions WHERE expires_at > NOW()) AS logged_in_users
+    `);
+    const row = rows[0] || {};
+    const onlineUsers = Math.max(row.logged_in_users || 0, activeVisitors.size, 1);
+
+    res.json({
+      cpuPct,
+      memPct,
+      memUsedGb: +(usedMem / 1073741824).toFixed(1),
+      memTotalGb: +(totalMem / 1073741824).toFixed(1),
+      dbSize: row.db_size || '0 MB',
+      onlineUsers,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 1. Dashboard Analytics
+app.get('/api/dashboard', async (req, res, next) => {
+  try {
+    const cfg = await getRangeConfig(req.query.range || 'month');
+
+    const [
+      totalAllRes,
+      periodNewRes,
+      prevPeriodNewRes,
+      periodHighCritRes,
+      prevHighCritRes,
+      todayHighCritRes,
+      periodUpdatedRes,
+      prevUpdatedRes,
+      todayUpdatedRes,
+      periodKevRes,
+      totalKevRes,
+      periodExploitableRes,
+    ] = await Promise.all([
+      pool.query('SELECT COUNT(*)::int AS c FROM vulnerabilities'),
+      pool.query('SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE published_date >= $1', [cfg.startDate]),
+      pool.query('SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE published_date BETWEEN $1 AND $2', [cfg.prevStartDate, cfg.prevEndDate]),
+      pool.query(`SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE published_date >= $1 AND severity IN ('CRITICAL','HIGH')`, [cfg.startDate]),
+      pool.query(`SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE published_date BETWEEN $1 AND $2 AND severity IN ('CRITICAL','HIGH')`, [cfg.prevStartDate, cfg.prevEndDate]),
+      pool.query(`SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE published_date = $1 AND severity IN ('CRITICAL','HIGH')`, [cfg.anchor]),
+      pool.query('SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE updated_date >= $1', [cfg.startDate]),
+      pool.query('SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE updated_date BETWEEN $1 AND $2', [cfg.prevStartDate, cfg.prevEndDate]),
+      pool.query('SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE updated_date = $1', [cfg.anchor]),
+      pool.query('SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE published_date >= $1 AND is_kev = 1', [cfg.startDate]),
+      pool.query('SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE is_kev = 1'),
+      pool.query('SELECT COUNT(*)::int AS c FROM vulnerabilities WHERE published_date >= $1 AND has_public_exploit = 1', [cfg.startDate]),
+    ]);
+
+    const totalAll = totalAllRes.rows[0].c;
+    const periodNew = periodNewRes.rows[0].c;
+    const prevPeriodNew = prevPeriodNewRes.rows[0].c;
+    const periodHighCrit = periodHighCritRes.rows[0].c;
+    const prevHighCrit = prevHighCritRes.rows[0].c;
+    const todayHighCrit = todayHighCritRes.rows[0].c;
+    const periodUpdated = periodUpdatedRes.rows[0].c;
+    const prevUpdated = prevUpdatedRes.rows[0].c;
+    const todayUpdated = todayUpdatedRes.rows[0].c;
+    const periodKev = periodKevRes.rows[0].c;
+    const totalKev = totalKevRes.rows[0].c;
+    const periodExploitable = periodExploitableRes.rows[0].c;
+
+    const calcDelta = (curr, prev) => (!prev ? (curr > 0 ? 100 : 0) : +(((curr - prev) / prev) * 100).toFixed(1));
+
+    // Venn diagram — follows dynamic selected time range (day / week / month / quarter / year)
+    const { rows: vennRows } = await pool.query(
+      `SELECT is_solvable, has_public_exploit, is_remotely_exploitable, COUNT(*)::int AS c
+       FROM vulnerabilities WHERE published_date >= $1
+       GROUP BY is_solvable, has_public_exploit, is_remotely_exploitable`,
+      [cfg.dynamicStartDate]
+    );
+    const venn = {
+      onlySolvable: 0, onlyExploit: 0, onlyRemote: 0,
+      solvableAndExploit: 0, solvableAndRemote: 0, exploitAndRemote: 0, allThree: 0,
+      totalSolvable: 0, totalExploit: 0, totalRemote: 0,
+    };
+    for (const r of vennRows) {
+      const s = !!r.is_solvable, e = !!r.has_public_exploit, rem = !!r.is_remotely_exploitable;
+      if (s) venn.totalSolvable += r.c;
+      if (e) venn.totalExploit += r.c;
+      if (rem) venn.totalRemote += r.c;
+      if (s && e && rem) venn.allThree += r.c;
+      else if (s && e && !rem) venn.solvableAndExploit += r.c;
+      else if (s && !e && rem) venn.solvableAndRemote += r.c;
+      else if (!s && e && rem) venn.exploitAndRemote += r.c;
+      else if (s && !e && !rem) venn.onlySolvable += r.c;
+      else if (!s && e && !rem) venn.onlyExploit += r.c;
+      else if (!s && !e && rem) venn.onlyRemote += r.c;
+    }
+
+    // Priority report — FIXED to current natural month (每月固定)
+    const { rows: priorityReport } = await pool.query(
+      `SELECT cve_id, avd_id, title, severity, cvss_v3_score, epss_score, is_kev, exploit_maturity, vendor, product, published_date, poc_count
+       FROM vulnerabilities WHERE published_date >= $1
+       ORDER BY is_kev DESC, has_public_exploit DESC, cvss_v3_score DESC NULLS LAST, epss_score DESC
+       LIMIT 6`,
+      [cfg.monthStart]
+    );
+
+    // Overview 3 rings — follow dynamic selected time range
+    const [preNvdRes, newRingRes, updRingRes] = await Promise.all([
+      pool.query(`SELECT severity, COUNT(*)::int AS c FROM vulnerabilities WHERE state = 'PRE_NVD' AND published_date >= $1 GROUP BY severity`, [cfg.dynamicStartDate]),
+      pool.query(`SELECT severity, COUNT(*)::int AS c FROM vulnerabilities WHERE published_date >= $1 GROUP BY severity`, [cfg.dynamicStartDate]),
+      pool.query(`SELECT severity, COUNT(*)::int AS c FROM vulnerabilities WHERE updated_date >= $1 GROUP BY severity`, [cfg.dynamicStartDate]),
+    ]);
+
+    // Trend series (PostgreSQL bucket expressions strictly matching day / week / month / quarter / year)
+    let bucketExpr, updBucketExpr;
+    if (cfg.bucket === 'day') {
+      bucketExpr = 'published_date';
+      updBucketExpr = 'updated_date';
+    } else if (cfg.bucket === 'week') {
+      bucketExpr = `to_char(published_date::date, 'IYYY-"W"IW')`;
+      updBucketExpr = `to_char(updated_date::date, 'IYYY-"W"IW')`;
+    } else if (cfg.bucket === 'month') {
+      bucketExpr = `substring(published_date from 1 for 7)`;
+      updBucketExpr = `substring(updated_date from 1 for 7)`;
+    } else if (cfg.bucket === 'quarter') {
+      bucketExpr = `to_char(published_date::date, 'YYYY-"Q"Q')`;
+      updBucketExpr = `to_char(updated_date::date, 'YYYY-"Q"Q')`;
+    } else {
+      bucketExpr = `substring(published_date from 1 for 4)`;
+      updBucketExpr = `substring(updated_date from 1 for 4)`;
+    }
+
+    // Query ALL real records across ALL valid historical periods (1999 - today)
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const [pubTrendRes, updTrendRes] = await Promise.all([
+      pool.query(
+        `SELECT ${bucketExpr} AS bucket,
+          COUNT(*)::int AS "totalNew",
+          SUM(CASE WHEN severity = 'CRITICAL' THEN 1 ELSE 0 END)::int AS critical,
+          SUM(CASE WHEN severity = 'HIGH' THEN 1 ELSE 0 END)::int AS high,
+          SUM(CASE WHEN severity = 'MEDIUM' THEN 1 ELSE 0 END)::int AS medium,
+          SUM(CASE WHEN severity = 'LOW' THEN 1 ELSE 0 END)::int AS low,
+          SUM(CASE WHEN severity IN ('CRITICAL','HIGH') THEN 1 ELSE 0 END)::int AS "highCritical",
+          SUM(CASE WHEN has_public_exploit = 1 THEN 1 ELSE 0 END)::int AS exploitable
+         FROM vulnerabilities
+         WHERE published_date >= '1999-01-01' AND published_date <= $1
+         GROUP BY bucket ORDER BY bucket ASC`,
+        [todayIso]
+      ),
+      pool.query(
+        `SELECT ${updBucketExpr} AS bucket, COUNT(*)::int AS "totalUpdated"
+         FROM vulnerabilities
+         WHERE updated_date >= '1999-01-01' AND updated_date <= $1
+         GROUP BY bucket ORDER BY bucket ASC`,
+        [todayIso]
+      ),
+    ]);
+
+    const updMap = new Map(updTrendRes.rows.map((r) => [r.bucket, r.totalUpdated]));
+    const pubMap = new Map(pubTrendRes.rows.map((r) => [r.bucket, r]));
+    const bucketSet = new Set([...pubTrendRes.rows.map((r) => r.bucket), ...updTrendRes.rows.map((r) => r.bucket)]);
+    const trendSeries = Array.from(bucketSet)
+      .sort()
+      .map((b) => {
+        const p = pubMap.get(b) || { totalNew: 0, critical: 0, high: 0, medium: 0, low: 0, highCritical: 0, exploitable: 0 };
+        return {
+          label: b,
+          totalNew: p.totalNew,
+          totalUpdated: updMap.get(b) || 0,
+          critical: p.critical,
+          high: p.high,
+          medium: p.medium,
+          low: p.low,
+          highCritical: p.highCritical,
+          exploitable: p.exploitable,
+        };
+      });
+
+    // Multi-metric dimension charts — strictly ordered so colors always match risk severity
+    const [cvssV3Res, cvssV2Res, epssRes, pocRes, cweRes, ecoRes] = await Promise.all([
+      pool.query(
+        `SELECT name, COUNT(*)::int AS value FROM (
+           SELECT CASE
+             WHEN cvss_v3_score >= 9.0 THEN '9.0 - 10.0 (超危)'
+             WHEN cvss_v3_score >= 7.0 THEN '7.0 - 8.9 (高危)'
+             WHEN cvss_v3_score >= 4.0 THEN '4.0 - 6.9 (中危)'
+             WHEN cvss_v3_score >= 0.0 THEN '0.0 - 3.9 (低危)'
+             ELSE '暂无 V3 评分' END AS name,
+             CASE
+             WHEN cvss_v3_score >= 9.0 THEN 1
+             WHEN cvss_v3_score >= 7.0 THEN 2
+             WHEN cvss_v3_score >= 4.0 THEN 3
+             WHEN cvss_v3_score >= 0.0 THEN 4
+             ELSE 5 END AS ord
+           FROM vulnerabilities WHERE published_date >= $1
+         ) t GROUP BY name, ord ORDER BY ord ASC`,
+        [cfg.dynamicStartDate]
+      ),
+      pool.query(
+        `SELECT name, COUNT(*)::int AS value FROM (
+           SELECT CASE
+             WHEN cvss_v2_score >= 7.0 THEN '7.0 - 10.0 (高危)'
+             WHEN cvss_v2_score >= 4.0 THEN '4.0 - 6.9 (中危)'
+             WHEN cvss_v2_score >= 0.0 THEN '0.0 - 3.9 (低危)'
+             ELSE '无 V2 评分' END AS name,
+             CASE
+             WHEN cvss_v2_score >= 7.0 THEN 1
+             WHEN cvss_v2_score >= 4.0 THEN 2
+             WHEN cvss_v2_score >= 0.0 THEN 3
+             ELSE 4 END AS ord
+           FROM vulnerabilities WHERE published_date >= $1
+         ) t GROUP BY name, ord ORDER BY ord ASC`,
+        [cfg.dynamicStartDate]
+      ),
+      pool.query(
+        `SELECT name, COUNT(*)::int AS value FROM (
+           SELECT CASE
+             WHEN epss_score >= 0.7 THEN '极高概率 (≥70%)'
+             WHEN epss_score >= 0.3 THEN '高概率 (30%-70%)'
+             WHEN epss_score >= 0.1 THEN '中概率 (10%-30%)'
+             ELSE '低概率 (<10%)' END AS name,
+             CASE
+             WHEN epss_score >= 0.7 THEN 1
+             WHEN epss_score >= 0.3 THEN 2
+             WHEN epss_score >= 0.1 THEN 3
+             ELSE 4 END AS ord
+           FROM vulnerabilities WHERE published_date >= $1
+         ) t GROUP BY name, ord ORDER BY ord ASC`,
+        [cfg.dynamicStartDate]
+      ),
+      pool.query(
+        `SELECT name, COUNT(*)::int AS value FROM (
+           SELECT CASE
+             WHEN is_kev = 1 THEN 'Tier 1: CISA KEV 在野利用'
+             WHEN exploit_maturity = 'Weaponized / Nuclei' THEN 'Tier 2: Nuclei / Exploit-DB'
+             WHEN exploit_maturity = 'Public PoC' THEN 'Tier 3: PoC-in-GitHub'
+             ELSE '暂无公开 PoC' END AS name,
+             CASE
+             WHEN is_kev = 1 THEN 1
+             WHEN exploit_maturity = 'Weaponized / Nuclei' THEN 2
+             WHEN exploit_maturity = 'Public PoC' THEN 3
+             ELSE 4 END AS ord
+           FROM vulnerabilities WHERE published_date >= $1
+         ) t GROUP BY name, ord ORDER BY ord ASC`,
+        [cfg.dynamicStartDate]
+      ),
+      pool.query(
+        `SELECT (cwe_id || ' ' || cwe_name) AS name, COUNT(*)::int AS value
+         FROM vulnerabilities WHERE published_date >= $1 AND cwe_id IS NOT NULL
+         GROUP BY cwe_id, cwe_name ORDER BY value DESC LIMIT 7`,
+        [cfg.dynamicStartDate]
+      ),
+      pool.query(
+        `SELECT ecosystem AS name, COUNT(*)::int AS value
+         FROM vulnerabilities WHERE published_date >= $1 AND ecosystem IS NOT NULL
+         GROUP BY ecosystem ORDER BY value DESC`,
+        [cfg.dynamicStartDate]
+      ),
+    ]);
+
+    const { rows: spanRows } = await pool.query(
+      `SELECT MIN(published_date) AS min_date, MAX(published_date) AS max_date
+       FROM vulnerabilities
+       WHERE published_date >= '1999-01-01' AND published_date <= $1`,
+      [todayIso]
+    );
+    const dataMinDate = spanRows[0]?.min_date || cfg.startDate;
+    const dataMaxDate = spanRows[0]?.max_date || cfg.anchor;
+
+    const severityRing = buildRingBreakdown(newRingRes.rows);
+
+    res.json({
+      meta: {
+        range: cfg.range,
+        label: cfg.label,
+        calendarYear: cfg.calendarYear,
+        calendarMonth: cfg.calendarMonth,
+        monthStart: cfg.monthStart,
+        startDate: cfg.startDate,
+        endDate: cfg.anchor,
+        dynamicStartDate: cfg.dynamicStartDate,
+        dynamicLabel: cfg.dynamicLabel,
+        dataMinDate,
+        dataMaxDate,
+      },
+      kpis: {
+        totalVulnerabilities: totalAll,
+        periodNew,
+        periodNewDelta: calcDelta(periodNew, prevPeriodNew),
+        dailyHighCriticalAvg: +(periodHighCrit / cfg.days).toFixed(1),
+        todayHighCritical: todayHighCrit,
+        periodHighCritical: periodHighCrit,
+        highCriticalDelta: calcDelta(periodHighCrit, prevHighCrit),
+        dailyUpdatedAvg: +(periodUpdated / cfg.days).toFixed(1),
+        todayUpdated,
+        periodUpdated,
+        updatedDelta: calcDelta(periodUpdated, prevUpdated),
+        periodKev,
+        totalKev,
+        periodExploitable,
+      },
+      venn,
+      priorityReport,
+      overviewRings: {
+        preNvd: buildRingBreakdown(preNvdRes.rows),
+        newVulns: severityRing,
+        updatedVulns: buildRingBreakdown(updRingRes.rows),
+      },
+      trendSeries,
+      dimensions: {
+        severity: severityRing.breakdown.map((b) => ({ name: b.name, key: b.key, value: b.count })),
+        cvssV3: cvssV3Res.rows,
+        cvssV2: cvssV2Res.rows,
+        epss: epssRes.rows,
+        pocChain: pocRes.rows,
+        cweTop: cweRes.rows,
+        ecosystem: ecoRes.rows,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 2. Search Autocomplete (with instant exact CVE-ID lookup + live CVE v5 fallback)
+app.get('/api/vulnerabilities/suggest', async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (!q) return res.json({ cves: [], vendors: [] });
+
+    const exactCve = extractExactCveId(q);
+    if (exactCve) {
+      let { rows } = await pool.query(
+        `SELECT cve_id, avd_id, title, severity, cvss_v3_score, is_kev, has_public_exploit
+         FROM vulnerabilities WHERE cve_id = $1`,
+        [exactCve]
+      );
+      if (!rows.length) {
+        const ingested = await fetchAndIngestLiveCve(exactCve);
+        if (ingested) rows = [ingested];
+      }
+      return res.json({ cves: rows, vendors: [] });
+    }
+
+    const like = `%${q}%`;
+    const [cvesRes, vendorsRes] = await Promise.all([
+      pool.query(
+        `SELECT cve_id, avd_id, title, severity, cvss_v3_score, is_kev, has_public_exploit
+         FROM vulnerabilities
+         WHERE cve_id ILIKE $1 OR avd_id ILIKE $1 OR title ILIKE $1 OR product ILIKE $1 OR vendor ILIKE $1 OR cwe_id ILIKE $1
+         ORDER BY is_kev DESC, cvss_v3_score DESC NULLS LAST, published_date DESC
+         LIMIT 6`,
+        [like]
+      ),
+      pool.query(
+        `SELECT vendor, COUNT(*)::int AS count
+         FROM vulnerabilities WHERE vendor ILIKE $1
+         GROUP BY vendor ORDER BY count DESC LIMIT 4`,
+        [like]
+      ),
+    ]);
+
+    res.json({ cves: cvesRes.rows, vendors: vendorsRes.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 3. Vulnerability Search & Multi-Faceted Filter
+app.get('/api/vulnerabilities', async (req, res, next) => {
+  try {
+    const {
+      q = '', severity = '', is_kev = '', has_public_exploit = '',
+      is_remotely_exploitable = '', is_solvable = '', poc_source = '',
+      ecosystem = '', vendor = '', cvss_min = '', epss_min = '',
+      venn_region = '', range = '', sort = 'published_desc',
+      page = '1', pageSize = '15',
+    } = req.query;
+
+    const where = [];
+    const params = [];
+    let p = 1;
+
+    const exactCve = extractExactCveId(q);
+    if (exactCve) {
+      // Fast primary-key check + automatic live fetch from official CVE v5 / OSV / EPSS if not yet cached locally
+      const existing = await pool.query('SELECT cve_id FROM vulnerabilities WHERE cve_id = $1', [exactCve]);
+      if (!existing.rows.length) {
+        await fetchAndIngestLiveCve(exactCve);
+      }
+      params.push(exactCve);
+      where.push(`cve_id = $${p++}`);
+    } else if (q && String(q).trim()) {
+      params.push(`%${String(q).trim()}%`);
+      const ph = `$${p++}`;
+      where.push(`(cve_id ILIKE ${ph} OR avd_id ILIKE ${ph} OR title ILIKE ${ph} OR description ILIKE ${ph} OR vendor ILIKE ${ph} OR product ILIKE ${ph} OR cwe_id ILIKE ${ph} OR cwe_name ILIKE ${ph})`);
+    }
+    if (severity) {
+      const sevs = String(severity).split(',').filter(Boolean);
+      if (sevs.length) {
+        params.push(sevs);
+        where.push(`severity = ANY($${p++})`);
+      }
+    }
+    if (is_kev === '1' || is_kev === 'true') where.push('is_kev = 1');
+    if (has_public_exploit === '1' || has_public_exploit === 'true') where.push('has_public_exploit = 1');
+    if (is_remotely_exploitable === '1' || is_remotely_exploitable === 'true') where.push('is_remotely_exploitable = 1');
+    if (is_solvable === '1' || is_solvable === 'true') where.push('is_solvable = 1');
+    if (ecosystem) { params.push(ecosystem); where.push(`ecosystem = $${p++}`); }
+    if (vendor) { params.push(vendor); where.push(`vendor = $${p++}`); }
+    if (cvss_min !== '' && !Number.isNaN(Number(cvss_min))) { params.push(Number(cvss_min)); where.push(`cvss_v3_score >= $${p++}`); }
+    if (epss_min !== '' && !Number.isNaN(Number(epss_min))) { params.push(Number(epss_min)); where.push(`epss_score >= $${p++}`); }
+    if (poc_source) {
+      params.push(poc_source);
+      where.push(`EXISTS (SELECT 1 FROM poc_evidences pe WHERE pe.cve_id = vulnerabilities.cve_id AND pe.source = $${p++})`);
+    }
+    if (venn_region) {
+      const regionMap = {
+        onlySolvable: 'is_solvable = 1 AND has_public_exploit = 0 AND is_remotely_exploitable = 0',
+        onlyExploit: 'is_solvable = 0 AND has_public_exploit = 1 AND is_remotely_exploitable = 0',
+        onlyRemote: 'is_solvable = 0 AND has_public_exploit = 0 AND is_remotely_exploitable = 1',
+        solvableAndExploit: 'is_solvable = 1 AND has_public_exploit = 1 AND is_remotely_exploitable = 0',
+        solvableAndRemote: 'is_solvable = 1 AND has_public_exploit = 0 AND is_remotely_exploitable = 1',
+        exploitAndRemote: 'is_solvable = 0 AND has_public_exploit = 1 AND is_remotely_exploitable = 1',
+        allThree: 'is_solvable = 1 AND has_public_exploit = 1 AND is_remotely_exploitable = 1',
+      };
+      if (regionMap[venn_region]) where.push(`(${regionMap[venn_region]})`);
+    }
+    if (range && ['day', 'week', 'month', 'quarter', 'year'].includes(range)) {
+      const cfg = await getRangeConfig(range);
+      params.push(cfg.startDate);
+      where.push(`published_date >= $${p++}`);
+    }
+
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const sortMap = {
+      published_desc: 'published_date DESC, cvss_v3_score DESC NULLS LAST',
+      updated_desc: 'updated_date DESC, cvss_v3_score DESC NULLS LAST',
+      cvss_desc: 'cvss_v3_score DESC NULLS LAST, epss_score DESC',
+      epss_desc: 'epss_score DESC, cvss_v3_score DESC NULLS LAST',
+    };
+    const orderBy = sortMap[sort] || sortMap.published_desc;
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limit = Math.min(100, Math.max(5, parseInt(pageSize, 10) || 15));
+    const offset = (pageNum - 1) * limit;
+
+    const countRes = await pool.query(`SELECT COUNT(*)::int AS c FROM vulnerabilities ${whereSql}`, params);
+    const total = countRes.rows[0].c;
+
+    const dataParams = [...params, limit, offset];
+    const itemsRes = await pool.query(
+      `SELECT cve_id, avd_id, title, severity, cvss_v3_score, cvss_v2_score, cwe_id, cwe_name,
+              vendor, product, ecosystem, published_date, updated_date, state,
+              is_solvable, is_remotely_exploitable, has_public_exploit, is_kev,
+              epss_score, epss_percentile, exploit_maturity, poc_count, sources_json
+       FROM vulnerabilities ${whereSql}
+       ORDER BY ${orderBy}
+       LIMIT $${p++} OFFSET $${p++}`,
+      dataParams
+    );
+
+    const items = itemsRes.rows.map((row) => ({
+      ...row,
+      sources: Array.isArray(row.sources_json) ? row.sources_json : [],
+    }));
+
+    res.json({ total, page: pageNum, pageSize: limit, totalPages: Math.ceil(total / limit), items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 4. Single CVE Detail (auto-fetches live from official CVE v5 / OSV / EPSS if missing locally)
+app.get('/api/vulnerabilities/:cveId', async (req, res, next) => {
+  try {
+    const cveId = String(req.params.cveId || '').trim().toUpperCase();
+    let { rows } = await pool.query('SELECT * FROM vulnerabilities WHERE cve_id = $1', [cveId]);
+    if (!rows.length) {
+      const live = await fetchAndIngestLiveCve(cveId);
+      if (live) rows = [live];
+    }
+    if (!rows.length) return res.status(404).json({ error: 'CVE not found' });
+    const vuln = rows[0];
+
+    const [osvRes, pocRes, aiRulesRes] = await Promise.all([
+      pool.query('SELECT * FROM osv_affected WHERE cve_id = $1 ORDER BY id ASC', [cveId]),
+      pool.query('SELECT * FROM poc_evidences WHERE cve_id = $1 ORDER BY tier ASC, verified DESC, stars DESC', [cveId]),
+      pool.query('SELECT * FROM ai_generated_rules WHERE cve_id = $1 ORDER BY created_at DESC LIMIT 10', [cveId]),
+    ]);
+
+    res.json({
+      ...vuln,
+      references: Array.isArray(vuln.references_json) ? vuln.references_json : [],
+      sources: Array.isArray(vuln.sources_json) ? vuln.sources_json : [],
+      osvAffected: osvRes.rows,
+      pocEvidences: pocRes.rows,
+      aiRules: aiRulesRes.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 5. Vendors Leaderboard
+app.get('/api/vendors', async (_req, res, next) => {
+  try {
+    const [vendorsRes, ecoRes] = await Promise.all([
+      pool.query(`
+        SELECT vendor,
+          COUNT(*)::int AS total,
+          SUM(CASE WHEN severity = 'CRITICAL' THEN 1 ELSE 0 END)::int AS critical,
+          SUM(CASE WHEN severity = 'HIGH' THEN 1 ELSE 0 END)::int AS high,
+          SUM(CASE WHEN is_kev = 1 THEN 1 ELSE 0 END)::int AS kev,
+          SUM(CASE WHEN has_public_exploit = 1 THEN 1 ELSE 0 END)::int AS exploitable,
+          ROUND(AVG(cvss_v3_score)::numeric, 1)::float AS "avgCvss",
+          MAX(published_date) AS "latestDate"
+        FROM vulnerabilities
+        GROUP BY vendor ORDER BY critical DESC, total DESC
+      `),
+      pool.query(`SELECT ecosystem, COUNT(*)::int AS count FROM vulnerabilities GROUP BY ecosystem ORDER BY count DESC`),
+    ]);
+    res.json({ vendors: vendorsRes.rows, ecosystems: ecoRes.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// =========================================================================
+// 6. Data Source Configuration & Maintenance (CRUD + Logs + Sync Trigger)
+// =========================================================================
+app.get('/api/sync/sources', async (_req, res, next) => {
+  try {
+    const [srcRes, logRes] = await Promise.all([
+      pool.query('SELECT * FROM sync_sources ORDER BY created_at ASC'),
+      pool.query('SELECT * FROM sync_logs ORDER BY created_at DESC LIMIT 20'),
+    ]);
+    res.json({ sources: srcRes.rows, logs: logRes.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/sync/sources', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { id, name, category = '自定义源', sync_method = '静态 JSON 直链', source_url, cron_expr = '0 2 * * *', enabled = true, headers_json = {}, description = '' } = req.body || {};
+    if (!name || !source_url) return res.status(400).json({ error: 'name and source_url are required' });
+    if (!isValidHttpUrl(source_url)) return res.status(400).json({ error: 'source_url must start with http:// or https://' });
+    const srcId = id || `src_${Date.now()}`;
+    const { rows } = await pool.query(
+      `INSERT INTO sync_sources (id, name, category, sync_method, source_url, cron_expr, enabled, headers_json, status, description)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'READY', $9) RETURNING *`,
+      [srcId, name, category, sync_method, source_url, cron_expr, Boolean(enabled), JSON.stringify(headers_json), description]
+    );
+    res.status(201).json({ source: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.put('/api/sync/sources/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { name, category, sync_method, source_url, cron_expr, enabled, headers_json, description } = req.body || {};
+    if (source_url !== undefined && !isValidHttpUrl(source_url)) {
+      return res.status(400).json({ error: 'source_url must start with http:// or https://' });
+    }
+    const { rows } = await pool.query(
+      `UPDATE sync_sources
+       SET name = COALESCE($1, name),
+           category = COALESCE($2, category),
+           sync_method = COALESCE($3, sync_method),
+           source_url = COALESCE($4, source_url),
+           cron_expr = COALESCE($5, cron_expr),
+           enabled = COALESCE($6, enabled),
+           headers_json = COALESCE($7, headers_json),
+           description = COALESCE($8, description)
+       WHERE id = $9 RETURNING *`,
+      [name, category, sync_method, source_url, cron_expr, enabled, headers_json ? JSON.stringify(headers_json) : null, description, id]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Source not found' });
+    res.json({ source: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/sync/sources/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    await pool.query('DELETE FROM sync_sources WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/sync/trigger', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { sourceId = 'all' } = req.body || {};
+    const result = await triggerSync(sourceId);
+    const [srcRes, logRes] = await Promise.all([
+      pool.query('SELECT * FROM sync_sources ORDER BY created_at ASC'),
+      pool.query('SELECT * FROM sync_logs ORDER BY created_at DESC LIMIT 20'),
+    ]);
+    res.json({ ok: true, ...result, sources: srcRes.rows, logs: logRes.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// =========================================================================
+// 7. High-Risk Alert Channels & Subscriptions (DingTalk/Feishu/WeCom/SMS/Email)
+// =========================================================================
+app.get('/api/alerts/overview', async (_req, res, next) => {
+  try {
+    const [chRes, subRes, logRes] = await Promise.all([
+      pool.query('SELECT * FROM alert_channels ORDER BY created_at ASC'),
+      pool.query('SELECT * FROM alert_subscriptions ORDER BY created_at ASC'),
+      pool.query('SELECT * FROM alert_logs ORDER BY created_at DESC LIMIT 30'),
+    ]);
+    const maskedChannels = chRes.rows.map((ch) => ({
+      ...ch,
+      config_json: maskAlertConfig(ch.config_json || {}),
+    }));
+    res.json({ channels: maskedChannels, subscriptions: subRes.rows, logs: logRes.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/alerts/channels', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { name, channel_type, config_json = {}, enabled = true } = req.body || {};
+    if (!name || !channel_type) return res.status(400).json({ error: 'name and channel_type are required' });
+    if (['dingtalk', 'feishu', 'wecom'].includes(channel_type) && config_json.webhook) {
+      try {
+        await assertSafeOutboundUrl(config_json.webhook, { channelType: channel_type });
+      } catch (e) {
+        return res.status(400).json({ error: e.message });
+      }
+    }
+    const id = `ch_${channel_type}_${Date.now()}`;
+    const { rows } = await pool.query(
+      `INSERT INTO alert_channels (id, name, channel_type, config_json, enabled)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [id, name, channel_type, JSON.stringify(config_json), Boolean(enabled)]
+    );
+    res.status(201).json({ channel: { ...rows[0], config_json: maskAlertConfig(rows[0].config_json) } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.put('/api/alerts/channels/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { name, channel_type, config_json, enabled } = req.body || {};
+    if (config_json?.webhook && ['dingtalk', 'feishu', 'wecom'].includes(channel_type)) {
+      try {
+        await assertSafeOutboundUrl(config_json.webhook, { channelType: channel_type });
+      } catch (e) {
+        return res.status(400).json({ error: e.message });
+      }
+    }
+    const { rows } = await pool.query(
+      `UPDATE alert_channels
+       SET name = COALESCE($1, name),
+           channel_type = COALESCE($2, channel_type),
+           config_json = COALESCE($3, config_json),
+           enabled = COALESCE($4, enabled)
+       WHERE id = $5 RETURNING *`,
+      [name, channel_type, config_json ? JSON.stringify(config_json) : null, enabled, req.params.id]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Channel not found' });
+    res.json({ channel: { ...rows[0], config_json: maskAlertConfig(rows[0].config_json) } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/alerts/channels/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    await pool.query('DELETE FROM alert_channels WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/alerts/channels/:id/test', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { rows: chRows } = await pool.query('SELECT * FROM alert_channels WHERE id = $1', [req.params.id]);
+    if (!chRows.length) return res.status(404).json({ error: 'Channel not found' });
+    const { rows: vulnRows } = await pool.query(
+      'SELECT * FROM vulnerabilities WHERE is_kev = 1 ORDER BY published_date DESC, cvss_v3_score DESC LIMIT 1'
+    );
+    const sampleVuln = vulnRows[0] || {
+      cve_id: 'CVE-2026-21409', avd_id: 'AVD-2026-21409', title: '测试高危漏洞预警消息',
+      severity: 'CRITICAL', cvss_v3_score: 9.8, epss_score: 0.94, is_kev: 1,
+      vendor: 'Fortinet', product: 'FortiOS', ecosystem: 'Network Device', published_date: '2026-12-10',
+      remediation: '这是一条来自 VulnHub AVD 的通道连通性测试消息。',
+    };
+    const result = await dispatchToChannel(chRows[0], sampleVuln, null);
+    res.json({ ok: true, result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/alerts/subscriptions', requireAdminAuth, async (req, res, next) => {
+  try {
+    const {
+      name, enabled = true, severities = ['CRITICAL', 'HIGH'], only_kev = false,
+      only_public_poc = false, min_cvss = 7.0, min_epss = 0.0,
+      vendor_keywords = [], channel_ids = [], notify_freq = 'realtime',
+    } = req.body || {};
+    if (!name) return res.status(400).json({ error: 'name is required' });
+    const id = `sub_${Date.now()}`;
+    const { rows } = await pool.query(
+      `INSERT INTO alert_subscriptions
+       (id, name, enabled, severities, only_kev, only_public_poc, min_cvss, min_epss, vendor_keywords, channel_ids, notify_freq)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [id, name, Boolean(enabled), severities, Boolean(only_kev), Boolean(only_public_poc), Number(min_cvss), Number(min_epss), vendor_keywords, channel_ids, notify_freq]
+    );
+    res.status(201).json({ subscription: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.put('/api/alerts/subscriptions/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const {
+      name, enabled, severities, only_kev, only_public_poc,
+      min_cvss, min_epss, vendor_keywords, channel_ids, notify_freq,
+    } = req.body || {};
+    const { rows } = await pool.query(
+      `UPDATE alert_subscriptions
+       SET name = COALESCE($1, name),
+           enabled = COALESCE($2, enabled),
+           severities = COALESCE($3, severities),
+           only_kev = COALESCE($4, only_kev),
+           only_public_poc = COALESCE($5, only_public_poc),
+           min_cvss = COALESCE($6, min_cvss),
+           min_epss = COALESCE($7, min_epss),
+           vendor_keywords = COALESCE($8, vendor_keywords),
+           channel_ids = COALESCE($9, channel_ids),
+           notify_freq = COALESCE($10, notify_freq)
+       WHERE id = $11 RETURNING *`,
+      [name, enabled, severities, only_kev, only_public_poc, min_cvss, min_epss, vendor_keywords, channel_ids, notify_freq, req.params.id]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Subscription not found' });
+    res.json({ subscription: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/alerts/subscriptions/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    await pool.query('DELETE FROM alert_subscriptions WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/alerts/subscriptions/:id/dispatch', requireAdminAuth, async (req, res, next) => {
+  try {
+    const result = await runSubscriptionDispatch(req.params.id);
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// =========================================================================
+// 8. AI Channels & Automated Defense / Detection Rule Studio
+// =========================================================================
+app.get('/api/ai/overview', async (_req, res, next) => {
+  try {
+    const [chRes, rulesRes] = await Promise.all([
+      pool.query('SELECT * FROM ai_channels ORDER BY is_default DESC, created_at ASC'),
+      pool.query('SELECT * FROM ai_generated_rules ORDER BY created_at DESC LIMIT 30'),
+    ]);
+    const channels = chRes.rows.map((c) => ({
+      ...c,
+      has_api_key: Boolean(c.api_key && c.api_key.trim().length > 0),
+      api_key_masked: c.api_key ? `${c.api_key.slice(0, 4)}****${c.api_key.slice(-4)}` : '',
+      api_key: undefined,
+    }));
+    res.json({ channels, rules: rulesRes.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/ai/channels', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { name, provider = 'openai', base_url, api_key = '', model_name, temperature = 0.2, is_default = false, enabled = true } = req.body || {};
+    if (!name || !base_url || !model_name) return res.status(400).json({ error: 'name, base_url, model_name are required' });
+    try {
+      await assertSafeOutboundUrl(base_url, { allowOllamaLocal: provider === 'ollama' });
+    } catch (e) {
+      return res.status(400).json({ error: e.message });
+    }
+    const id = `ai_${provider}_${Date.now()}`;
+    if (is_default) {
+      await pool.query('UPDATE ai_channels SET is_default = FALSE');
+    }
+    const { rows } = await pool.query(
+      `INSERT INTO ai_channels (id, name, provider, base_url, api_key, model_name, temperature, is_default, enabled)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [id, name, provider, base_url, api_key, model_name, Number(temperature), Boolean(is_default), Boolean(enabled)]
+    );
+    const c = rows[0];
+    res.status(201).json({
+      channel: { ...c, has_api_key: Boolean(c.api_key), api_key_masked: maskSecret(c.api_key), api_key: undefined },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.put('/api/ai/channels/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { name, provider, base_url, api_key, model_name, temperature, is_default, enabled } = req.body || {};
+    if (base_url) {
+      try {
+        await assertSafeOutboundUrl(base_url, { allowOllamaLocal: provider === 'ollama' });
+      } catch (e) {
+        return res.status(400).json({ error: e.message });
+      }
+    }
+    if (is_default) {
+      await pool.query('UPDATE ai_channels SET is_default = FALSE');
+    }
+    const { rows } = await pool.query(
+      `UPDATE ai_channels
+       SET name = COALESCE($1::text, name),
+           provider = COALESCE($2::text, provider),
+           base_url = COALESCE($3::text, base_url),
+           api_key = CASE WHEN NULLIF($4::text, '') IS NOT NULL THEN $4::text ELSE api_key END,
+           model_name = COALESCE($5::text, model_name),
+           temperature = COALESCE($6::real, temperature),
+           is_default = COALESCE($7::boolean, is_default),
+           enabled = COALESCE($8::boolean, enabled)
+       WHERE id = $9::text RETURNING *`,
+      [
+        name ?? null,
+        provider ?? null,
+        base_url ?? null,
+        api_key ?? null,
+        model_name ?? null,
+        temperature !== undefined ? Number(temperature) : null,
+        is_default !== undefined ? Boolean(is_default) : null,
+        enabled !== undefined ? Boolean(enabled) : null,
+        req.params.id,
+      ]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'AI channel not found' });
+    const c = rows[0];
+    res.json({
+      channel: {
+        ...c,
+        has_api_key: Boolean(c.api_key && c.api_key.trim().length > 0),
+        api_key_masked: c.api_key ? `${c.api_key.slice(0, 4)}****${c.api_key.slice(-4)}` : '',
+        api_key: undefined,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/ai/channels/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    await pool.query('DELETE FROM ai_channels WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+async function runAiConnectivityTest({ provider, base_url, api_key, model_name }) {
+  const start = Date.now();
+  if (!base_url || !model_name) {
+    return {
+      ok: false,
+      httpStatus: 0,
+      durationMs: 0,
+      endpoint: base_url || '',
+      errorCategory: '参数缺失',
+      rawError: '请先填写 API Base URL 和模型名称 (model_name)。',
+    };
+  }
+  try {
+    await assertSafeOutboundUrl(base_url, { allowOllamaLocal: provider === 'ollama' });
+  } catch (e) {
+    return {
+      ok: false,
+      httpStatus: 0,
+      durationMs: Date.now() - start,
+      endpoint: base_url,
+      errorCategory: 'URL 安全校验拦截 (SSRF 防护)',
+      rawError: e.message,
+    };
+  }
+  if (provider !== 'ollama' && (!api_key || !api_key.trim())) {
+    return {
+      ok: false,
+      httpStatus: 0,
+      durationMs: 0,
+      endpoint: `${base_url.replace(/\/+$/, '')}/chat/completions`,
+      errorCategory: '缺少 API Key',
+      rawError: `提供商 [${provider}] 需要配置有效的 API Key 才能调用接口。`,
+    };
+  }
+
+  const endpoint = `${base_url.replace(/\/+$/, '')}/chat/completions`;
+  const headers = { 'Content-Type': 'application/json' };
+  if (api_key && api_key.trim()) {
+    headers.Authorization = `Bearer ${api_key.trim()}`;
+  }
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: model_name,
+        max_tokens: 16,
+        temperature: 0,
+        messages: [{ role: 'user', content: 'Reply with OK' }],
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    const durationMs = Date.now() - start;
+    const rawText = await res.text();
+
+    if (res.ok) {
+      let reply = 'OK';
+      try {
+        const parsed = JSON.parse(rawText);
+        reply = parsed?.choices?.[0]?.message?.content?.trim() || 'OK';
+      } catch {
+        reply = rawText.slice(0, 80);
+      }
+      return { ok: true, httpStatus: res.status, durationMs, endpoint, model: model_name, reply };
+    }
+
+    let errorCategory = `接口返回错误 (HTTP ${res.status})`;
+    if (res.status === 401) errorCategory = '认证失败 (HTTP 401 · API Key 无效或已过期)';
+    else if (res.status === 402) errorCategory = '账户余额不足 (HTTP 402)';
+    else if (res.status === 403) errorCategory = '无权访问该模型或接口 (HTTP 403)';
+    else if (res.status === 404) errorCategory = '接口路径或模型名称不存在 (HTTP 404)';
+    else if (res.status === 429) errorCategory = '请求频率超限或配额不足 (HTTP 429)';
+    else if (res.status >= 500) errorCategory = `上游模型服务端异常 (HTTP ${res.status})`;
+
+    let detail = rawText;
+    try {
+      const parsed = JSON.parse(rawText);
+      detail = parsed?.error?.message || parsed?.message || rawText;
+    } catch {
+      // keep rawText
+    }
+    return {
+      ok: false,
+      httpStatus: res.status,
+      durationMs,
+      endpoint,
+      errorCategory,
+      rawError: String(detail).slice(0, 400),
+    };
+  } catch (err) {
+    const durationMs = Date.now() - start;
+    const isTimeout = err?.name === 'TimeoutError' || String(err?.message).includes('timeout');
+    return {
+      ok: false,
+      httpStatus: 0,
+      durationMs,
+      endpoint,
+      errorCategory: isTimeout ? '连接超时 (12s)' : '网络连接失败 (域名不可达 / 端口未开放)',
+      rawError: `${err.message}${err?.cause?.code ? ` (${err.cause.code})` : ''}`,
+    };
+  }
+}
+
+app.post('/api/ai/channels/test-draft', requireAdminAuth, async (req, res, next) => {
+  try {
+    let { id, provider, base_url, api_key, model_name } = req.body || {};
+    // Security: NEVER send a stored api_key to a different base_url (prevents credential exfiltration!)
+    if (id && (!api_key || !api_key.trim())) {
+      const { rows } = await pool.query('SELECT api_key, base_url FROM ai_channels WHERE id = $1', [id]);
+      if (rows[0]?.api_key) {
+        const storedNorm = String(rows[0].base_url || '').trim().replace(/\/+$/, '');
+        const reqNorm = String(base_url || '').trim().replace(/\/+$/, '');
+        if (storedNorm && storedNorm === reqNorm) {
+          api_key = rows[0].api_key;
+        } else {
+          return res.json({
+            ok: false,
+            httpStatus: 0,
+            durationMs: 0,
+            endpoint: base_url || '',
+            errorCategory: '安全策略拦截（修改了 Base URL）',
+            rawError: '出于密钥防外带安全策略，修改 API 接口地址后必须重新输入 API Key，禁止将已保存密钥发送至新地址。',
+          });
+        }
+      }
+    }
+    const result = await runAiConnectivityTest({ provider, base_url, api_key, model_name });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/ai/channels/:id/test', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM ai_channels WHERE id = $1', [req.params.id]);
+    if (!rows.length) return res.status(404).json({ ok: false, errorCategory: '通道不存在' });
+    const result = await runAiConnectivityTest(rows[0]);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/ai/generate', requireAdminAuth, async (req, res, next) => {
+  try {
+    const { cveId, aiChannelId, ruleType = 'waf_modsec', inputPoc = '', forceRegenerate = false } = req.body || {};
+    const rule = await generateSecurityRule({ cveId, aiChannelId, ruleType, inputPoc, forceRegenerate });
+    res.status(rule.reused ? 200 : 201).json({ ok: true, reused: Boolean(rule.reused), rule });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/ai/rules/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    await pool.query('DELETE FROM ai_generated_rules WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// =========================================================================
+// 9. User Authentication (Account Registration, Password Login & Audit)
+// =========================================================================
+app.get('/api/auth/captcha', async (_req, res, next) => {
+  try {
+    const cap = await createCaptcha();
+    res.json(cap);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/auth/register', async (req, res, next) => {
+  try {
+    const { username = '', password = '', captchaId = '', captchaCode = '' } = req.body || {};
+    const { ip, ua } = getClientMeta(req);
+    const cleanUser = String(username).trim();
+
+    if (!/^[a-zA-Z0-9_\-]{3,24}$/.test(cleanUser)) {
+      return res.status(400).json({ error: '用户名需为 3~24 位字母、数字、下划线或连字符' });
+    }
+    if (String(password).length < 8) {
+      return res.status(400).json({ error: '密码长度不得少于 8 位' });
+    }
+
+    const validCap = await consumeCaptcha(captchaId, captchaCode);
+    if (!validCap) {
+      await recordLoginAudit({
+        username: cleanUser,
+        authMethod: 'register',
+        status: 'FAILED',
+        ip,
+        ua,
+        detail: '注册图形验证码错误或已过期',
+      });
+      return res.status(400).json({ error: '图形验证码错误或已过期，请刷新重试' });
+    }
+
+    const exists = await pool.query('SELECT id FROM users WHERE username = $1', [cleanUser]);
+    if (exists.rows.length) {
+      return res.status(409).json({ error: '该用户名已被注册，请更换其他用户名' });
+    }
+
+    const userId = `usr_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const pwdHash = hashPassword(password);
+    const { rows } = await pool.query(
+      `INSERT INTO users (id, username, password_hash, role, mfa_sms_enabled, status)
+       VALUES ($1, $2, $3, 'analyst', FALSE, 'ACTIVE') RETURNING *`,
+      [userId, cleanUser, pwdHash]
+    );
+    const user = rows[0];
+    const session = await createSession(user, ip, ua);
+    await recordLoginAudit({
+      userId: user.id,
+      username: user.username,
+      authMethod: 'register',
+      status: 'SUCCESS',
+      ip,
+      ua,
+      detail: '新账号注册成功并自动登录',
+    });
+    res.status(201).json({ ok: true, ...session });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/auth/login/password', async (req, res, next) => {
+  try {
+    const { account = '', password = '', captchaId, captchaCode } = req.body || {};
+    const { ip, ua } = getClientMeta(req);
+    const cleanAcc = String(account).trim();
+
+    const validCap = await consumeCaptcha(captchaId, captchaCode);
+    if (!validCap) {
+      await recordLoginAudit({
+        username: cleanAcc,
+        authMethod: 'password',
+        status: 'FAILED',
+        ip,
+        ua,
+        detail: '图形验证码校验失败',
+      });
+      return res.status(400).json({ error: '图形验证码错误或已过期' });
+    }
+
+    const { rows } = await pool.query('SELECT * FROM users WHERE username = $1 LIMIT 1', [cleanAcc]);
+    const user = rows[0];
+    if (!user || !verifyPassword(password, user.password_hash)) {
+      await recordLoginAudit({
+        userId: user?.id || null,
+        username: cleanAcc,
+        authMethod: 'password',
+        status: 'FAILED',
+        ip,
+        ua,
+        detail: '用户名或密码错误',
+      });
+      return res.status(401).json({ error: '用户名或密码错误' });
+    }
+
+    const session = await createSession(user, ip, ua);
+    await recordLoginAudit({
+      userId: user.id,
+      username: user.username,
+      authMethod: 'password',
+      status: 'SUCCESS',
+      ip,
+      ua,
+      detail: '账号密码登录成功',
+    });
+    res.json({ ok: true, ...session });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/auth/me', async (req, res, next) => {
+  try {
+    const sess = await getSessionUser(req);
+    if (!sess) return res.json({ authenticated: false, user: null });
+    res.json({ authenticated: true, user: sanitizeUser(sess.user) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/auth/logout', async (req, res, next) => {
+  try {
+    const sess = await getSessionUser(req);
+    const { ip, ua } = getClientMeta(req);
+    if (sess) {
+      await revokeSession(sess.tokenHash);
+      await recordLoginAudit({
+        userId: sess.user.id,
+        username: sess.user.username,
+        phone: sess.user.phone,
+        authMethod: 'logout',
+        status: 'SUCCESS',
+        ip,
+        ua,
+        detail: '用户主动退出登录并销毁会话',
+      });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/auth/audit-logs', async (req, res, next) => {
+  try {
+    const { status = '', method = '', q = '' } = req.query;
+    const where = [];
+    const params = [];
+    let p = 1;
+    if (status) {
+      params.push(status);
+      where.push(`status = $${p++}`);
+    }
+    if (method) {
+      params.push(method);
+      where.push(`auth_method = $${p++}`);
+    }
+    if (q && String(q).trim()) {
+      params.push(`%${String(q).trim()}%`);
+      const ph = `$${p++}`;
+      where.push(`(username ILIKE ${ph} OR phone ILIKE ${ph} OR ip_address ILIKE ${ph} OR detail ILIKE ${ph})`);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+    const [logsRes, statsRes, usersRes] = await Promise.all([
+      pool.query(`SELECT * FROM login_audit_logs ${whereSql} ORDER BY created_at DESC LIMIT 80`, params),
+      pool.query(`
+        SELECT
+          (SELECT COUNT(*)::int FROM login_audit_logs WHERE created_at >= CURRENT_DATE) AS today_events,
+          (SELECT COUNT(*)::int FROM login_audit_logs WHERE status = 'FAILED') AS total_failed,
+          (SELECT COUNT(*)::int FROM user_sessions WHERE expires_at > NOW()) AS active_sessions,
+          (SELECT COUNT(*)::int FROM users) AS total_users,
+          (SELECT COUNT(*)::int FROM users WHERE mfa_sms_enabled = TRUE) AS mfa_users
+      `),
+      pool.query('SELECT * FROM users ORDER BY created_at ASC'),
+    ]);
+
+    res.json({
+      logs: logsRes.rows,
+      stats: statsRes.rows[0],
+      users: usersRes.rows.map(sanitizeUser),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Error handler
+app.use((err, _req, res, _next) => {
+  console.error('[API Error]', err);
+  res.status(500).json({ error: err.message || 'Internal Server Error' });
+});
+
+// Serve built frontend if running single-container or local production
+const distDir = path.resolve(__dirname, '../dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get('/{*splat}', (_req, res) => {
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+async function bootstrap() {
+  await waitForDatabase();
+  await initSchema();
+  await ensureDefaultAdmin();
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[VulnHub AVD API + PG] Server listening on http://0.0.0.0:${PORT} (100% Real Data Mode)`);
+  });
+}
+
+bootstrap().catch((err) => {
+  console.error('[Fatal] Failed to bootstrap server:', err);
+  process.exit(1);
+});
