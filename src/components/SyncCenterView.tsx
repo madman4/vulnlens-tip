@@ -25,18 +25,18 @@ import type { SyncLog, SyncSource } from '../types';
 import { safeExternalUrl } from '../utils/safeUrl';
 
 const SYNC_METHODS = [
-  'Git 增量同步',
-  '静态 JSON 直链',
-  '静态 CSV 直链',
-  '每日 CSV.GZ 直链',
-  '静态 ZIP / JSON 直链',
-  'REST API (自定义 Header)',
+  'Git增量同步',
+  '静态JSON直链',
+  '静态CSV直链',
+  '每日CSV.GZ直链',
+  '静态ZIP / JSON直链',
+  'REST API (自定义Header)',
 ];
 
 const EMPTY_FORM = {
   name: '',
   category: '自定义威胁源',
-  sync_method: '静态 JSON 直链',
+  sync_method: '静态JSON直链',
   source_url: '',
   cron_expr: '0 2 * * *',
   enabled: true,
@@ -140,11 +140,11 @@ export const SyncCenterView: React.FC = () => {
           <div className="space-y-1.5 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-medium">
               <KeyRound className="w-3.5 h-3.5" />
-              PostgreSQL 16 持久化 · 零 API Key · 支持自定义数据源维护
+              PostgreSQL 16持久化 · 零API Key · 支持自定义数据源维护
             </div>
             <h2 className="text-lg font-bold">多源漏洞情报配置与增量同步中心</h2>
             <p className="text-xs text-indigo-100/90 leading-relaxed">
-              支持维护 Git 仓库、静态 JSON/CSV 直链及自定义威胁情报源；配置 Cron 定时调度周期、启停状态，并通过 CVE-ID 主键自动入库 PostgreSQL。
+              支持维护Git仓库、静态JSON/CSV直链及自定义威胁情报源；配置Cron定时调度周期、启停状态，并通过CVE-ID主键自动入库PostgreSQL。
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -288,15 +288,15 @@ export const SyncCenterView: React.FC = () => {
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">同步执行审计日志 (PostgreSQL sync_logs)</h3>
-          <span className="text-xs text-slate-400">最近 20 条记录</span>
+          <span className="text-xs text-slate-400">最近20条记录</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-100">
               <tr>
-                <th className="py-2.5 px-5">数据源 ID</th>
+                <th className="py-2.5 px-5">数据源ID</th>
                 <th className="py-2.5 px-3">状态</th>
-                <th className="py-2.5 px-3">拉取 / 匹配</th>
+                <th className="py-2.5 px-3">拉取/匹配</th>
                 <th className="py-2.5 px-3">耗时</th>
                 <th className="py-2.5 px-3">执行说明</th>
                 <th className="py-2.5 px-5 text-right">时间</th>
@@ -360,7 +360,7 @@ export const SyncCenterView: React.FC = () => {
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="如：CNVD 国家漏洞库 / 内部资产情报"
+                    placeholder="如：CNVD国家漏洞库/内部资产情报"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500"
                   />
                 </div>
@@ -390,7 +390,7 @@ export const SyncCenterView: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Cron 调度表达式</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Cron调度表达式</label>
                   <input
                     value={form.cron_expr}
                     onChange={(e) => setForm({ ...form, cron_expr: e.target.value })}

@@ -192,7 +192,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [card4Dim, setCard4Dim] = useState<'severity' | 'ecosystem' | 'cweTop'>('severity');
 
   const AUG_2024_NOTE =
-    '2024 年 8 月单月突增系 NVD 积压清理/时间字段偏移与 Linux 内核、Wordfence、微软等 CNA 集中批量放号叠加所致，并非该月真实安全风险突然翻倍。';
+    '2024年8月单月突增系NVD积压清理/时间字段偏移与Linux内核、Wordfence、微软等CNA集中批量放号叠加所致，并非该月真实安全风险突然翻倍。';
 
   const isAug2024Bucket = (label: string) => {
     if (!label) return false;
@@ -245,7 +245,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       spikeIdx >= 0
         ? [
             {
-              name: '2024-08 突增说明',
+              name: '2024-08突增说明',
               coord: [labels[spikeIdx], data.trendSeries[spikeIdx].totalNew],
               value: '口径/批量放号',
               itemStyle: { color: '#F59E0B' },
@@ -259,7 +259,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               tooltip: {
                 trigger: 'item',
                 formatter: () =>
-                  `<div style="max-width:300px;white-space:normal;line-height:1.5;"><b style="color:#FDE68A;">📌 2024 年 8 月突增说明</b><br/>${AUG_2024_NOTE}</div>`,
+                  `<div style="max-width:300px;white-space:normal;line-height:1.5;"><b style="color:#FDE68A;">📌 2024年8月突增说明</b><br/>${AUG_2024_NOTE}</div>`,
               },
             },
           ]
@@ -381,7 +381,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           data: data.trendSeries.map((d) => d.highCritical),
         },
         {
-          name: '含公开 PoC',
+          name: '含公开PoC',
           type: 'line',
           smooth: 0.3,
           showSymbol: labels.length <= 24,
@@ -588,7 +588,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span className="text-slate-600 max-w-[300px] truncate">{item.title}</span>
                   {item.is_kev === 1 && (
                     <span className="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-semibold">
-                      CISA KEV 在野
+                      CISA KEV在野
                     </span>
                   )}
                   <span className="font-mono text-[11px] text-slate-400">
@@ -625,7 +625,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
-            <span>全量历史累计 (28 年)</span>
+            <span>全量历史累计 (28年)</span>
             <span className="text-slate-400 font-mono">cvelistV5</span>
           </div>
         </div>
@@ -730,9 +730,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
             <span>
-              本年 PoC <b className="text-emerald-600">{data.kpis.periodExploitable.toLocaleString()}</b>
+              本年PoC <b className="text-emerald-600">{data.kpis.periodExploitable.toLocaleString()}</b>
             </span>
-            <span>本年 KEV <b>{data.kpis.periodKev}</b></span>
+            <span>本年KEV <b>{data.kpis.periodKev}</b></span>
           </div>
         </div>
       </div>
@@ -781,7 +781,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 总的漏洞趋势曲线图大盘
               </h2>
               <p className="text-[11px] text-slate-400">
-                {data.meta.label} · 对比新增、更新、高危/超危与公开 PoC 趋势
+                {data.meta.label} · 对比新增、更新、高危/超危与公开PoC趋势
               </p>
             </div>
           </div>
@@ -796,7 +796,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 漏洞等级趋势堆叠曲线图
               </h2>
               <p className="text-[11px] text-slate-400">
-                超危 / 高危 / 中危 / 低危随周期结构演变
+                超危/高危/中危/低危随周期结构演变
               </p>
             </div>
           </div>
@@ -807,7 +807,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* ROW 3: 3-Column Overview Donut Rings (Dynamic with selected time range) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <OverviewDonutCard
-          title="Pre-NVD 待补全漏洞"
+          title="Pre-NVD待补全漏洞"
           subtitle={data.meta.dynamicLabel}
           ring={data.overviewRings.preNvd}
           onClickSeverity={(sev) => onDrillDown({ severity: sev, range: data.meta.range })}
@@ -861,7 +861,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                按自然月固定（{data.meta.monthStart} ~ {data.meta.endDate}）· 综合 CISA KEV、PoC/Nuclei、CVSS 与 EPSS 排序
+                按自然月固定（{data.meta.monthStart} ~ {data.meta.endDate}）· 综合CISA KEV、PoC/Nuclei、CVSS与EPSS排序
               </p>
             </div>
             <button
@@ -925,8 +925,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {item.exploit_maturity === 'Exploited in Wild'
                           ? '在野活跃利用'
                           : item.exploit_maturity === 'Weaponized / Nuclei'
-                          ? 'Nuclei / 武器化'
-                          : '公开 PoC'}
+                          ? 'Nuclei/武器化'
+                          : '公开PoC'}
                       </span>
                     </td>
                   </tr>
@@ -942,7 +942,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Card 1: CVSS V3 */}
         <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
           <div className="flex items-center justify-between mb-1">
-            <h3 className="text-xs font-bold text-slate-900">CVSS V3 评分分布</h3>
+            <h3 className="text-xs font-bold text-slate-900">CVSS V3评分分布</h3>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-mono">
               CVSS 3.1
             </span>
@@ -953,7 +953,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Card 2: CVSS V2 */}
         <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
           <div className="flex items-center justify-between mb-1">
-            <h3 className="text-xs font-bold text-slate-900">CVSS V2 评分分布</h3>
+            <h3 className="text-xs font-bold text-slate-900">CVSS V2评分分布</h3>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-mono">
               CVSS 2.0
             </span>
@@ -965,7 +965,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
           <div className="flex items-center justify-between mb-1">
             <h3 className="text-xs font-bold text-slate-900">
-              {card3Dim === 'epss' ? 'EPSS 利用概率' : 'PoC 证据链层级'}
+              {card3Dim === 'epss' ? 'EPSS利用概率' : 'PoC证据链层级'}
             </h3>
             <div className="flex bg-slate-100 p-0.5 rounded-md text-[10px] font-semibold">
               <button
@@ -982,7 +982,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   card3Dim === 'pocChain' ? 'bg-white text-indigo-600 shadow-2xs' : 'text-slate-500'
                 }`}
               >
-                PoC 链
+                PoC链
               </button>
             </div>
           </div>
@@ -996,8 +996,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {card4Dim === 'severity'
                 ? '漏洞等级扇形分布'
                 : card4Dim === 'ecosystem'
-                ? 'OSV 生态分布'
-                : 'CWE 类型 Top 7'}
+                ? 'OSV生态分布'
+                : 'CWE类型Top 7'}
             </h3>
             <div className="flex bg-slate-100 p-0.5 rounded-md text-[10px] font-semibold">
               {(

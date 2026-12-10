@@ -124,7 +124,6 @@ import sys
 import urllib.request
 import urllib.error
 
-
 def check_target(base_url: str, timeout: int = 6) -> dict:
     url = base_url.rstrip("/") + "${endpointPath}"
     req = urllib.request.Request(
@@ -148,7 +147,6 @@ def check_target(base_url: str, timeout: int = 6) -> dict:
         return {"target": url, "status": e.code, "exposed": e.code in (401, 403), "advice": "端点返回受限状态码，建议二次核对内网策略。"}
     except Exception as exc:
         return {"target": url, "status": 0, "exposed": False, "error": str(exc)}
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Safe exposure audit for ${cveId}")

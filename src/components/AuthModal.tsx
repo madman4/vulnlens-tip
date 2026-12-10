@@ -119,7 +119,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               <ShieldCheck className="w-4 h-4 text-emerald-300" />
             </div>
             <div>
-              <h2 className="text-sm font-bold">VulnHub AVD 账号认证</h2>
+              <h2 className="text-sm font-bold">VulnHub AVD账号认证</h2>
               <p className="text-[11px] text-indigo-100/80">账号注册与安全登录 · 图形验证码 · 登录审计</p>
             </div>
           </div>
@@ -188,7 +188,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                     maxLength={4}
                     value={captchaCode}
                     onChange={(e) => setCaptchaCode(e.target.value)}
-                    placeholder="输入右侧 4 位字符"
+                    placeholder="输入右侧4位字符"
                     className="flex-1 px-3 py-2 border border-slate-200 rounded-lg font-mono uppercase focus:outline-none focus:border-indigo-500"
                   />
                   <button
@@ -221,12 +221,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                   maxLength={24}
                   value={regUsername}
                   onChange={(e) => setRegUsername(e.target.value)}
-                  placeholder="3~24 位字母、数字、下划线或连字符，如 sec_ops01"
+                  placeholder="3~24位字母、数字、下划线或连字符，如sec_ops01"
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">设置密码（至少 8 位）*</label>
+                <label className="block font-semibold text-slate-700 mb-1">设置密码（至少8位）*</label>
                 <input
                   required
                   type="password"
@@ -257,7 +257,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                     maxLength={4}
                     value={captchaCode}
                     onChange={(e) => setCaptchaCode(e.target.value)}
-                    placeholder="输入右侧 4 位字符"
+                    placeholder="输入右侧4位字符"
                     className="flex-1 px-3 py-2 border border-slate-200 rounded-lg font-mono uppercase focus:outline-none focus:border-indigo-500"
                   />
                   <button

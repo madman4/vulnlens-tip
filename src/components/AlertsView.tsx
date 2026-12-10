@@ -35,7 +35,7 @@ const CHANNEL_META: Record<
     color: 'text-sky-700',
     bg: 'bg-sky-50 border-sky-200',
     icon: <MessageSquare className="w-4 h-4 text-sky-600" />,
-    hint: '支持自定义机器人 Webhook + HMAC-SHA256 加签密钥与 @所有人',
+    hint: '支持自定义机器人Webhook + HMAC-SHA256加签密钥与 @所有人',
   },
   feishu: {
     label: '飞书机器人',
@@ -49,21 +49,21 @@ const CHANNEL_META: Record<
     color: 'text-emerald-700',
     bg: 'bg-emerald-50 border-emerald-200',
     icon: <MessageSquare className="w-4 h-4 text-emerald-600" />,
-    hint: '支持企业微信群机器人 Markdown 告警与指定手机号提醒',
+    hint: '支持企业微信群机器人Markdown告警与指定手机号提醒',
   },
   sms: {
     label: '短信网关',
     color: 'text-amber-700',
     bg: 'bg-amber-50 border-amber-200',
     icon: <Phone className="w-4 h-4 text-amber-600" />,
-    hint: '支持阿里云/腾讯云短信通道，P0 级在野利用强提醒',
+    hint: '支持阿里云/腾讯云短信通道，P0级在野利用强提醒',
   },
   email: {
     label: '企业邮件',
     color: 'text-purple-700',
     bg: 'bg-purple-50 border-purple-200',
     icon: <Mail className="w-4 h-4 text-purple-600" />,
-    hint: '支持 SMTP 邮件通道推送完整漏洞报告与修复建议',
+    hint: '支持SMTP邮件通道推送完整漏洞报告与修复建议',
   },
 };
 
@@ -213,7 +213,7 @@ export const AlertsView: React.FC = () => {
           <div>
             <h2 className="text-sm font-bold text-slate-900">高危漏洞预警订阅与多通道分发中心</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              支持 <b>钉钉 / 飞书 / 企业微信 / 短信 / 邮件</b> 5 大通道，按等级、CISA KEV、EPSS 与关键组件精准订阅推送
+              支持 <b>钉钉/飞书/企业微信/短信/邮件</b> 5大通道，按等级、CISA KEV、EPSS与关键组件精准订阅推送
             </p>
           </div>
         </div>
@@ -288,11 +288,11 @@ export const AlertsView: React.FC = () => {
                         </span>
                       ))}
                       {sub.only_kev && (
-                        <span className="px-2 py-0.5 rounded bg-rose-600 text-white font-semibold">仅 CISA KEV</span>
+                        <span className="px-2 py-0.5 rounded bg-rose-600 text-white font-semibold">仅CISA KEV</span>
                       )}
                       {sub.only_public_poc && (
                         <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-                          需含公开 PoC
+                          需含公开PoC
                         </span>
                       )}
                       <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
@@ -551,7 +551,7 @@ export const AlertsView: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">加签密钥 Secret（可选）</label>
+                    <label className="block font-semibold text-slate-700 mb-1">加签密钥Secret（可选）</label>
                     <input
                       value={chForm.secret}
                       onChange={(e) => setChForm({ ...chForm, secret: e.target.value })}
@@ -576,7 +576,7 @@ export const AlertsView: React.FC = () => {
               {chForm.channel_type === 'email' && (
                 <>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">SMTP 服务器</label>
+                    <label className="block font-semibold text-slate-700 mb-1">SMTP服务器</label>
                     <input
                       value={chForm.smtpHost}
                       onChange={(e) => setChForm({ ...chForm, smtpHost: e.target.value })}
@@ -633,7 +633,7 @@ export const AlertsView: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">最低 CVSS V3 评分</label>
+                  <label className="block font-semibold text-slate-700 mb-1">最低CVSS V3评分</label>
                   <input
                     type="number"
                     step="0.5"
@@ -645,7 +645,7 @@ export const AlertsView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">最低 EPSS 概率 (0~1)</label>
+                  <label className="block font-semibold text-slate-700 mb-1">最低EPSS概率 (0~1)</label>
                   <input
                     type="number"
                     step="0.1"
@@ -664,7 +664,7 @@ export const AlertsView: React.FC = () => {
                     checked={subForm.only_kev}
                     onChange={(e) => setSubForm({ ...subForm, only_kev: e.target.checked })}
                   />
-                  <span>仅限 CISA KEV 在野利用</span>
+                  <span>仅限CISA KEV在野利用</span>
                 </label>
                 <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input
@@ -672,11 +672,11 @@ export const AlertsView: React.FC = () => {
                     checked={subForm.only_public_poc}
                     onChange={(e) => setSubForm({ ...subForm, only_public_poc: e.target.checked })}
                   />
-                  <span>必须包含公开 PoC / Exploit</span>
+                  <span>必须包含公开PoC / Exploit</span>
                 </label>
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">关注厂商 / 组件关键词（可选，逗号分隔）</label>
+                <label className="block font-semibold text-slate-700 mb-1">关注厂商/组件关键词（可选，逗号分隔）</label>
                 <input
                   value={subForm.vendorKeywordsStr}
                   onChange={(e) => setSubForm({ ...subForm, vendorKeywordsStr: e.target.value })}

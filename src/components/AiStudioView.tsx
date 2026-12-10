@@ -37,11 +37,11 @@ interface AiStudioViewProps {
 }
 
 const RULE_TYPES = [
-  { id: 'waf_modsec', label: 'WAF / ModSecurity 防护规则', ext: 'conf' },
-  { id: 'suricata', label: 'Suricata / Snort IDS 流量规则', ext: 'rules' },
-  { id: 'nuclei', label: 'Nuclei 无害化资产检测模板', ext: 'yaml' },
-  { id: 'sigma', label: 'Sigma SIEM 日志检测规则', ext: 'yml' },
-  { id: 'python_audit', label: 'Python 自动化合规巡检脚本', ext: 'py' },
+  { id: 'waf_modsec', label: 'WAF / ModSecurity防护规则', ext: 'conf' },
+  { id: 'suricata', label: 'Suricata / Snort IDS流量规则', ext: 'rules' },
+  { id: 'nuclei', label: 'Nuclei无害化资产检测模板', ext: 'yaml' },
+  { id: 'sigma', label: 'Sigma SIEM日志检测规则', ext: 'yml' },
+  { id: 'python_audit', label: 'Python自动化合规巡检脚本', ext: 'py' },
 ];
 
 export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', initialPoc = '' }) => {
@@ -125,7 +125,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
 
   const openEditChannel = (ch: AiChannel) => {
     setEditingChId(ch.id);
-    setEditingKeyHint(ch.has_api_key ? `当前已配置 (${ch.api_key_masked})，留空则保持原 Key 不变` : '尚未配置 API Key，填入后立即生效');
+    setEditingKeyHint(ch.has_api_key ? `当前已配置 (${ch.api_key_masked})，留空则保持原Key不变` : '尚未配置API Key，填入后立即生效');
     setShowKey(false);
     setModalTestResult(null);
     setSaveError(null);
@@ -319,7 +319,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
   const handleSaveChannel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chForm.name.trim() || !chForm.base_url.trim() || !chForm.model_name.trim()) {
-      setSaveError('请完整填写通道名称、API 接口地址和模型名称。');
+      setSaveError('请完整填写通道名称、API接口地址和模型名称。');
       return;
     }
     setSavingCh(true);
@@ -355,11 +355,11 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
         <div className="space-y-1.5 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-medium">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            AI 安全规则与自动化巡检工坊
+            AI安全规则与自动化巡检工坊
           </div>
-          <h2 className="text-lg font-bold">基于漏洞情报与 PoC 自动生成检测 / 防护规则与脚本</h2>
+          <h2 className="text-lg font-bold">基于漏洞情报与PoC自动生成检测/防护规则与脚本</h2>
           <p className="text-xs text-indigo-100/85 leading-relaxed">
-            支持对接 DeepSeek / OpenAI / 通义千问 / 本地 Ollama 等 OpenAI 兼容大模型通道，自动输出 ModSecurity WAF 虚拟补丁、Suricata IDS 规则、Nuclei 无害检测模板、Sigma 日志规则及 Python 合规巡检脚本，结果持久化至 PostgreSQL。
+            支持对接DeepSeek / OpenAI/通义千问/本地Ollama等OpenAI兼容大模型通道，自动输出ModSecurity WAF虚拟补丁、Suricata IDS规则、Nuclei无害检测模板、Sigma日志规则及Python合规巡检脚本，结果持久化至PostgreSQL。
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -377,7 +377,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
               subTab === 'channels' ? 'bg-white text-indigo-900' : 'bg-white/10 text-white hover:bg-white/20'
             }`}
           >
-            AI 通道配置 ({channels.length})
+            AI通道配置 ({channels.length})
           </button>
         </div>
       </div>
@@ -399,16 +399,16 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">关联 CVE 编号</label>
+                  <label className="block font-semibold text-slate-700 mb-1">关联CVE编号</label>
                   <input
                     value={cveId}
                     onChange={(e) => setCveId(e.target.value)}
-                    placeholder="如 CVE-2025-24813"
+                    placeholder="如CVE-2025-24813"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-indigo-500"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">选择 AI 模型通道</label>
+                  <label className="block font-semibold text-slate-700 mb-1">选择AI模型通道</label>
                   <select
                     value={selectedChannelId}
                     onChange={(e) => setSelectedChannelId(e.target.value)}
@@ -430,7 +430,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="font-semibold text-slate-700">
-                    目标生成规则 / 脚本类型（支持多选批量执行）
+                    目标生成规则/脚本类型（支持多选批量执行）
                   </label>
                   <button
                     type="button"
@@ -438,7 +438,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                     onClick={toggleSelectAllRules}
                     className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer disabled:opacity-40"
                   >
-                    {selectedRuleTypes.length === RULE_TYPES.length ? '取消全选' : '全选 5 项'}
+                    {selectedRuleTypes.length === RULE_TYPES.length ? '取消全选' : '全选5项'}
                   </button>
                 </div>
                 <div className="grid grid-cols-1 gap-1.5">
@@ -492,7 +492,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                           {st?.status === 'ok' && (
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-mono font-bold"
-                              title="新生成并已入库 PostgreSQL，点击预览"
+                              title="新生成并已入库PostgreSQL，点击预览"
                             >
                               <CheckCircle2 className="w-3 h-3" />
                               OK {st.durationMs ? `${(st.durationMs / 1000).toFixed(1)}s` : ''}
@@ -501,7 +501,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                           {st?.status === 'cached' && (
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[10px] font-mono font-bold"
-                              title="命中 PostgreSQL 已有规则，零 Token 消耗直接复用"
+                              title="命中PostgreSQL已有规则，零Token消耗直接复用"
                             >
                               <CheckCircle2 className="w-3 h-3" />
                               已入库复用
@@ -526,13 +526,13 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  参考 PoC / HTTP 报文 / 漏洞通告特征（可选）
+                  参考PoC / HTTP报文/漏洞通告特征（可选）
                 </label>
                 <textarea
                   rows={4}
                   value={inputPoc}
                   onChange={(e) => setInputPoc(e.target.value)}
-                  placeholder="粘贴漏洞触发路径、关键请求头或技术通告描述，AI 将结合库内 CVE 情报提取检测与拦截特征..."
+                  placeholder="粘贴漏洞触发路径、关键请求头或技术通告描述，AI将结合库内CVE情报提取检测与拦截特征..."
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -546,7 +546,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                     onChange={(e) => setForceRegenerate(e.target.checked)}
                     className="rounded text-indigo-600"
                   />
-                  <span>强制重新生成（默认优先复用 PG 已有规则，不重复消耗 Token）</span>
+                  <span>强制重新生成（默认优先复用PG已有规则，不重复消耗Token）</span>
                 </label>
               </div>
 
@@ -579,7 +579,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                     <div className="min-w-0">
                       <div className="font-semibold text-slate-800 truncate">{r.title}</div>
                       <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                        {r.cve_id || 'CUSTOM'} · {r.rule_type} · {r.mode === 'live_ai' ? '实时 AI' : '内置引擎'}
+                        {r.cve_id || 'CUSTOM'} · {r.rule_type} · {r.mode === 'live_ai' ? '实时AI' : '内置引擎'}
                       </div>
                     </div>
                     <button
@@ -610,7 +610,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                         {activeRule.rule_type}
                       </span>
                       <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
-                        {activeRule.mode === 'live_ai' ? 'Live AI 生成' : '内置防御规则引擎合成'}
+                        {activeRule.mode === 'live_ai' ? 'Live AI生成' : '内置防御规则引擎合成'}
                       </span>
                     </div>
                     <h3 className="text-sm font-bold text-slate-900 mt-1">{activeRule.title}</h3>
@@ -646,7 +646,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-slate-400 text-xs gap-2">
                 <Code2 className="w-10 h-10 text-slate-200" />
-                <span>在左侧选择 CVE 编号与目标规则类型，点击「立即生成」即可输出防护/检测代码</span>
+                <span>在左侧选择CVE编号与目标规则类型，点击「立即生成」即可输出防护/检测代码</span>
               </div>
             )}
           </div>
@@ -659,7 +659,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
               onClick={openCreateChannel}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
             >
-              <Plus className="w-4 h-4" /> 新增 AI 模型通道
+              <Plus className="w-4 h-4" /> 新增AI模型通道
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -696,10 +696,10 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                           {!ch.enabled
                             ? '已停用'
                             : ch.provider === 'ollama'
-                            ? '本地免 Key'
+                            ? '本地免Key'
                             : ch.has_api_key
                             ? `Key: ${ch.api_key_masked}`
-                            : '未填 Key (内置引擎)'}
+                            : '未填Key (内置引擎)'}
                         </span>
                       </div>
                       <h3 className="text-sm font-bold text-slate-900 mt-1.5">{ch.name}</h3>
@@ -710,7 +710,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                       type="button"
                       role="switch"
                       aria-checked={ch.enabled}
-                      title={ch.enabled ? '点击停用该 AI 通道' : '点击启用该 AI 通道'}
+                      title={ch.enabled ? '点击停用该AI通道' : '点击启用该AI通道'}
                       onClick={async () => {
                         await updateAiChannel(ch.id, { enabled: !ch.enabled });
                         loadData();
@@ -777,7 +777,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                       onClick={() => openEditChannel(ch)}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition-colors cursor-pointer"
                     >
-                      <Settings2 className="w-3.5 h-3.5" /> 配置 API / Key
+                      <Settings2 className="w-3.5 h-3.5" /> 配置API / Key
                     </button>
                     <button
                       disabled={testingId === ch.id}
@@ -832,9 +832,9 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    {editingChId ? 'AI 通道 API 与密钥配置' : '新增 AI 模型通道'}
+                    {editingChId ? 'AI通道API与密钥配置' : '新增AI模型通道'}
                   </h3>
-                  <p className="text-[11px] text-slate-400">支持所有 OpenAI 兼容协议接口及本地私有模型</p>
+                  <p className="text-[11px] text-slate-400">支持所有OpenAI兼容协议接口及本地私有模型</p>
                 </div>
               </div>
               <button onClick={() => setChModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -848,7 +848,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                   required
                   value={chForm.name}
                   onChange={(e) => setChForm({ ...chForm, name: e.target.value })}
-                  placeholder="如：DeepSeek-V3 / 内部 vLLM 网关"
+                  placeholder="如：DeepSeek-V3/内部vLLM网关"
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                 />
               </div>
@@ -873,8 +873,8 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                     <option value="openai">OpenAI</option>
                     <option value="qwen">通义千问 (Qwen)</option>
                     <option value="gemini">Google Gemini</option>
-                    <option value="ollama">本地 Ollama</option>
-                    <option value="custom">自定义 OpenAI 兼容</option>
+                    <option value="ollama">本地Ollama</option>
+                    <option value="custom">自定义OpenAI兼容</option>
                   </select>
                 </div>
                 <div>
@@ -883,13 +883,13 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                     required
                     value={chForm.model_name}
                     onChange={(e) => setChForm({ ...chForm, model_name: e.target.value })}
-                    placeholder="如 deepseek-chat / gpt-4o"
+                    placeholder="如deepseek-chat / gpt-4o"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                   />
                 </div>
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">API 接口地址 (Base URL) *</label>
+                <label className="block font-semibold text-slate-700 mb-1">API接口地址 (Base URL) *</label>
                 <input
                   required
                   value={chForm.base_url}
@@ -900,7 +900,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-semibold text-slate-700">API Key（本地 Ollama 可留空）</label>
+                  <label className="font-semibold text-slate-700">API Key（本地Ollama可留空）</label>
                   {editingKeyHint && <span className="text-[11px] text-slate-400">{editingKeyHint}</span>}
                 </div>
                 <div className="relative">
@@ -908,7 +908,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                     type={showKey ? 'text' : 'password'}
                     value={chForm.api_key}
                     onChange={(e) => setChForm({ ...chForm, api_key: e.target.value })}
-                    placeholder={editingChId ? '输入新的 API Key（留空则不修改）' : 'sk-...'}
+                    placeholder={editingChId ? '输入新的API Key（留空则不修改）' : 'sk-...'}
                     className="w-full pl-3 pr-9 py-2 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                   />
                   <button

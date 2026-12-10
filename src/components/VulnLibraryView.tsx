@@ -102,9 +102,9 @@ const ECOSYSTEMS = [
 ];
 
 const POC_SOURCES = [
-  { value: 'CISA KEV', label: 'Tier 1: CISA KEV 在野利用' },
-  { value: 'Nuclei', label: 'Tier 2: Nuclei 检测模板' },
-  { value: 'Exploit-DB', label: 'Tier 2: Exploit-DB 验证利用' },
+  { value: 'CISA KEV', label: 'Tier 1: CISA KEV在野利用' },
+  { value: 'Nuclei', label: 'Tier 2: Nuclei检测模板' },
+  { value: 'Exploit-DB', label: 'Tier 2: Exploit-DB验证利用' },
   { value: 'PoC-in-GitHub', label: 'Tier 3: PoC-in-GitHub' },
 ];
 
@@ -264,7 +264,7 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
               type="text"
               value={localQ}
               onChange={(e) => setLocalQ(e.target.value)}
-              placeholder="输入 CVE-ID、AVD-ID、厂商、组件名、CWE 编号或漏洞关键词（如 Tomcat / Next.js / CWE-78）..."
+              placeholder="输入CVE-ID、AVD-ID、厂商、组件名、CWE编号或漏洞关键词（如Tomcat / Next.js / CWE-78）..."
               className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all"
             />
           </div>
@@ -523,7 +523,7 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
               }`}
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              CISA KEV 在野
+              CISA KEV在野
             </button>
             {mode !== 'exploits' && (
               <button
@@ -541,7 +541,7 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
                 }`}
               >
                 <Terminal className="w-3.5 h-3.5" />
-                含公开 PoC
+                含公开PoC
               </button>
             )}
             <button
@@ -587,7 +587,7 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
               }
               className="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-indigo-500"
             >
-              <option value="">全部 PoC 证据源</option>
+              <option value="">全部PoC证据源</option>
               {POC_SOURCES.map((p) => (
                 <option key={p.value} value={p.value}>
                   {p.label}
@@ -617,8 +617,8 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
             >
               <option value="published_desc">按披露日期最新</option>
               <option value="updated_desc">按更新日期最新</option>
-              <option value="cvss_desc">按 CVSS V3 评分降序</option>
-              <option value="epss_desc">按 EPSS 利用概率降序</option>
+              <option value="cvss_desc">按CVSS V3评分降序</option>
+              <option value="epss_desc">按EPSS利用概率降序</option>
             </select>
           </div>
         </div>
@@ -678,7 +678,7 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
               key={card.key}
               type="button"
               onClick={() => toggleSeverity(card.key)}
-              title={`点击筛选 / 取消筛选 ${card.label}`}
+              title={`点击筛选/取消筛选 ${card.label}`}
               className={`text-left rounded-xl border px-3.5 py-2.5 shadow-2xs transition-all cursor-pointer ${
                 isSelected ? card.activeRing : 'bg-white border-slate-200/80 hover:border-slate-300'
               }`}
@@ -700,7 +700,7 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
         <button
           type="button"
           onClick={() => onChangeFilters({ ...filters, is_kev: !filters.is_kev, page: 1 })}
-          title="点击筛选 / 取消筛选 CISA KEV 在野利用"
+          title="点击筛选/取消筛选CISA KEV在野利用"
           className={`text-left rounded-xl border px-3.5 py-2.5 shadow-2xs transition-all cursor-pointer ${
             filters.is_kev ? 'border-rose-500 bg-rose-50/40' : 'bg-white border-slate-200/80 hover:border-rose-300'
           }`}
@@ -724,7 +724,7 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
             mode !== 'exploits' &&
             onChangeFilters({ ...filters, has_public_exploit: !filters.has_public_exploit, page: 1 })
           }
-          title="点击筛选 / 取消筛选含公开 PoC"
+          title="点击筛选/取消筛选含公开PoC"
           className={`text-left rounded-xl border px-3.5 py-2.5 shadow-2xs transition-all ${
             mode === 'exploits' ? 'cursor-default' : 'cursor-pointer'
           } ${
@@ -735,7 +735,7 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
         >
           <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
             <span className="inline-flex items-center gap-1">
-              <Terminal className="w-3 h-3 text-emerald-600" /> 含公开 PoC
+              <Terminal className="w-3 h-3 text-emerald-600" /> 含公开PoC
             </span>
             <span className="font-mono text-[10px] text-slate-400">
               {summary.total > 0 ? `${((summary.exploitable / summary.total) * 100).toFixed(1)}%` : '0%'}
@@ -753,20 +753,20 @@ export const VulnLibraryView: React.FC<VulnLibraryViewProps> = ({
           <span>
             共检索到 <b className="text-slate-900 font-semibold">{total.toLocaleString()}</b> 条漏洞情报
           </span>
-          <span>点击任意行查看 OSV 版本区间与分层 PoC 证据链</span>
+          <span>点击任意行查看OSV版本区间与分层PoC证据链</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                <th className="py-3 pl-5 pr-3">CVE / AVD 编号</th>
+                <th className="py-3 pl-5 pr-3">CVE / AVD编号</th>
                 <th className="py-3 px-3">漏洞名称与受影响组件</th>
                 <th className="py-3 px-3">等级</th>
                 <th className="py-3 px-3">CVSS V3 / V2</th>
-                <th className="py-3 px-3">EPSS 概率</th>
-                <th className="py-3 px-3">威胁与 PoC 证据</th>
-                <th className="py-3 pl-3 pr-5 text-right">披露 / 更新</th>
+                <th className="py-3 px-3">EPSS概率</th>
+                <th className="py-3 px-3">威胁与PoC证据</th>
+                <th className="py-3 pl-3 pr-5 text-right">披露/更新</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">

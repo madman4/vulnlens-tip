@@ -49,7 +49,7 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
       .catch((err) => {
         if (active) {
           setDetail(null);
-          setError(err?.message || '未查询到该 CVE 漏洞详情');
+          setError(err?.message || '未查询到该CVE漏洞详情');
         }
       })
       .finally(() => {
@@ -101,7 +101,7 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                AI 生成防护/检测规则
+                AI生成防护/检测规则
               </button>
             )}
             <button
@@ -124,7 +124,7 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
           ) : error || !detail ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center space-y-2">
               <div className="text-sm font-bold text-amber-900">未找到 {cveId} 的漏洞记录</div>
-              <p className="text-xs text-amber-700">{error || '该 CVE 编号暂未在本地库或上游 CVE v5 官方接口中公开。'}</p>
+              <p className="text-xs text-amber-700">{error || '该CVE编号暂未在本地库或上游CVE v5官方接口中公开。'}</p>
             </div>
           ) : (
             <>
@@ -134,10 +134,10 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
                   <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   <div className="text-xs text-rose-900 space-y-1">
                     <div className="font-bold text-sm">
-                      CISA KEV 在野活跃利用告警 (Known Exploited Vulnerability)
+                      CISA KEV在野活跃利用告警 (Known Exploited Vulnerability)
                     </div>
                     <p>
-                      该漏洞已被美国 CISA 列入已知在野利用目录（收录日期：{detail.kev_date_added}，建议处置截止：{detail.kev_due_date}，勒索软件关联：{detail.kev_ransomware}）。
+                      该漏洞已被美国CISA列入已知在野利用目录（收录日期：{detail.kev_date_added}，建议处置截止：{detail.kev_due_date}，勒索软件关联：{detail.kev_ransomware}）。
                     </p>
                   </div>
                 </div>
@@ -161,7 +161,7 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
                     {detail.cvss_v2_score != null ? detail.cvss_v2_score.toFixed(1) : 'N/A'}
                   </div>
                   <div className="text-[10px] text-slate-500 mt-1 truncate" title={detail.cvss_v2_vector || ''}>
-                    {detail.cvss_v2_vector || '无 V2 向量'}
+                    {detail.cvss_v2_vector || '无V2向量'}
                   </div>
                 </div>
 
@@ -211,11 +211,11 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
               <div className="space-y-2.5">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Package className="w-4 h-4 text-indigo-600" />
-                  Google OSV 精准版本影响区间 ({detail.osvAffected.length})
+                  Google OSV精准版本影响区间 ({detail.osvAffected.length})
                 </h3>
                 {detail.osvAffected.length === 0 ? (
                   <div className="text-xs text-slate-400 bg-slate-50 rounded-xl p-4 border border-slate-100">
-                    暂无 OSV 精确包版本映射数据
+                    暂无OSV精确包版本映射数据
                   </div>
                 ) : (
                   <div className="border border-slate-200 rounded-xl overflow-hidden">
@@ -223,7 +223,7 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
                       <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                         <tr>
                           <th className="py-2.5 px-3.5">生态 (Ecosystem)</th>
-                          <th className="py-2.5 px-3.5">包名 / 组件</th>
+                          <th className="py-2.5 px-3.5">包名/组件</th>
                           <th className="py-2.5 px-3.5">受影响区间</th>
                           <th className="py-2.5 px-3.5">安全修复版本</th>
                         </tr>
@@ -251,11 +251,11 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
               <div className="space-y-2.5">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Terminal className="w-4 h-4 text-purple-600" />
-                  分层 PoC / Exploit 证据链 ({detail.pocEvidences.length})
+                  分层PoC / Exploit证据链 ({detail.pocEvidences.length})
                 </h3>
                 {detail.pocEvidences.length === 0 ? (
                   <div className="text-xs text-slate-400 bg-slate-50 rounded-xl p-4 border border-slate-100">
-                    暂未收录 Exploit-DB、Nuclei Templates 或 PoC-in-GitHub 公开利用代码。
+                    暂未收录Exploit-DB、Nuclei Templates或PoC-in-GitHub公开利用代码。
                   </div>
                 ) : (
                   <div className="space-y-3">

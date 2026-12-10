@@ -178,8 +178,8 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ onSelectVendor }) => {
     const metricLabelMap: Record<TreemapMetric, string> = {
       total: '漏洞总数',
       highCrit: '超危+高危',
-      kev: 'CISA KEV 在野利用',
-      exploitable: '含公开 PoC',
+      kev: 'CISA KEV在野利用',
+      exploitable: '含公开PoC',
     };
 
     const items = filteredVendors
@@ -234,11 +234,11 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ onSelectVendor }) => {
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;font-size:11px;color:#CBD5E1;">
                 <span>漏洞总数：<b style="color:#fff;font-family:monospace;">${v.total.toLocaleString()}</b></span>
                 <span>高/超危占比：<b style="color:${getFinvizColor(Number(highRatio))};font-family:monospace;">${highRatio}%</b></span>
-                <span>超危 Critical：<b style="color:#FCA5A5;font-family:monospace;">${v.critical.toLocaleString()}</b></span>
-                <span>高危 High：<b style="color:#FDBA74;font-family:monospace;">${v.high.toLocaleString()}</b></span>
+                <span>超危Critical：<b style="color:#FCA5A5;font-family:monospace;">${v.critical.toLocaleString()}</b></span>
+                <span>高危High：<b style="color:#FDBA74;font-family:monospace;">${v.high.toLocaleString()}</b></span>
                 <span>CISA KEV：<b style="color:#FB7185;font-family:monospace;">${v.kev.toLocaleString()}</b></span>
-                <span>含公开 PoC：<b style="color:#6EE7B7;font-family:monospace;">${v.exploitable.toLocaleString()}</b></span>
-                <span>平均 CVSS V3：<b style="color:#E2E8F0;font-family:monospace;">${v.avgCvss?.toFixed(1) ?? '—'}</b></span>
+                <span>含公开PoC：<b style="color:#6EE7B7;font-family:monospace;">${v.exploitable.toLocaleString()}</b></span>
+                <span>平均CVSS V3：<b style="color:#E2E8F0;font-family:monospace;">${v.avgCvss?.toFixed(1) ?? '—'}</b></span>
                 <span>最近披露：<b style="color:#94A3B8;font-family:monospace;">${escapeHtml(v.latestDate || '—')}</b></span>
               </div>
               <div style="margin-top:7px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.2);font-size:10px;color:#93C5FD;">
@@ -271,7 +271,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ onSelectVendor }) => {
               if (!v) return params.name;
               const num = Number(params.value || 0).toLocaleString();
               const ratio = params?.data?.highRatioPct?.toFixed(1) ?? '0.0';
-              return `{vendor|${v.vendor}}\n{num|${num}}  {pct|高危 ${ratio}%}`;
+              return `{vendor|${v.vendor}}\n{num|${num}} {pct|高危 ${ratio}%}`;
             },
             rich: {
               vendor: {
@@ -513,7 +513,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ onSelectVendor }) => {
               厂商漏洞风险热力图 (Vendors Risk Map)
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              参考 Finviz 热力色阶：面积 = 漏洞规模，颜色 = 高/超危占比（红高危 → 灰中性 → 绿低危），点击色块直达该厂商漏洞
+              参考Finviz热力色阶：面积 = 漏洞规模，颜色 = 高/超危占比（红高危 → 灰中性 → 绿低危），点击色块直达该厂商漏洞
             </p>
           </div>
 
@@ -525,7 +525,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ onSelectVendor }) => {
                 onChange={(e) => setHideUnknown(e.target.checked)}
                 className="accent-indigo-600"
               />
-              隐藏 Unknown
+              隐藏Unknown
             </label>
 
             {viewMode === 'treemap' && (
@@ -544,8 +544,8 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ onSelectVendor }) => {
                   {[
                     { id: 'total', label: '按漏洞总数' },
                     { id: 'highCrit', label: '按超/高危' },
-                    { id: 'kev', label: '按 KEV 在野' },
-                    { id: 'exploitable', label: '按公开 PoC' },
+                    { id: 'kev', label: '按KEV在野' },
+                    { id: 'exploitable', label: '按公开PoC' },
                   ].map((m) => (
                     <button
                       key={m.id}
@@ -609,8 +609,8 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ onSelectVendor }) => {
 
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-0.5 text-[11px] text-slate-400">
               <span>
-                展示 Top {Math.min(topN, filteredVendors.length)} 重点厂商
-                {hideUnknown ? '（已隐藏 Unknown 未归属厂商）' : ''} · 悬停查看完整风险指标，点击色块直达漏洞列表
+                展示Top {Math.min(topN, filteredVendors.length)} 重点厂商
+                {hideUnknown ? '（已隐藏Unknown未归属厂商）' : ''} · 悬停查看完整风险指标，点击色块直达漏洞列表
               </span>
               <div className="inline-flex items-center gap-1">
                 <span className="text-[10px] text-slate-400 mr-1">高/超危占比色阶：</span>
@@ -638,8 +638,8 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ onSelectVendor }) => {
                   <th className="py-3 px-3 text-right">高危 (High)</th>
                   <th className="py-3 px-3 text-right">高/超危占比</th>
                   <th className="py-3 px-3 text-right">CISA KEV</th>
-                  <th className="py-3 px-3 text-right">含公开 PoC</th>
-                  <th className="py-3 px-3 text-right">平均 CVSS V3</th>
+                  <th className="py-3 px-3 text-right">含公开PoC</th>
+                  <th className="py-3 px-3 text-right">平均CVSS V3</th>
                   <th className="py-3 pl-3 pr-5 text-right">最近披露</th>
                 </tr>
               </thead>

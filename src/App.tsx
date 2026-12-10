@@ -53,11 +53,11 @@ const TIME_RANGES: Array<{ key: TimeRange; label: string }> = [
 const NAV_ITEMS: Array<{ id: NavTab; label: string; sub: string; icon: React.ReactNode }> = [
   { id: 'dashboard', label: '态势大盘', sub: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
   { id: 'vulnerabilities', label: '漏洞情报库', sub: 'Vulnerabilities', icon: <Shield className="w-4 h-4" /> },
-  { id: 'exploits', label: 'PoC 与实战利用', sub: 'Exploits & KEV', icon: <Terminal className="w-4 h-4" /> },
+  { id: 'exploits', label: 'PoC与实战利用', sub: 'Exploits & KEV', icon: <Terminal className="w-4 h-4" /> },
   { id: 'vendors', label: '厂商与生态', sub: 'Vendors & OSV', icon: <Building2 className="w-4 h-4" /> },
   { id: 'alerts', label: '高危预警订阅', sub: '钉钉/飞书/企微/短信/邮件', icon: <Bell className="w-4 h-4" /> },
-  { id: 'ai', label: 'AI 规则工坊', sub: '检测与防护脚本生成', icon: <Bot className="w-4 h-4" /> },
-  { id: 'sync', label: '数据源配置中心', sub: 'PG 多源同步维护', icon: <Database className="w-4 h-4" /> },
+  { id: 'ai', label: 'AI规则工坊', sub: '检测与防护脚本生成', icon: <Bot className="w-4 h-4" /> },
+  { id: 'sync', label: '数据源配置中心', sub: 'PG多源同步维护', icon: <Database className="w-4 h-4" /> },
   { id: 'audit', label: '账号与安全审计', sub: '注册登录 · 访问审计', icon: <ShieldCheck className="w-4 h-4" /> },
 ];
 
@@ -295,7 +295,7 @@ export default function App() {
           </div>
 
           <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px]">
-            <span className="inline-flex items-center gap-1 text-slate-500" title="PostgreSQL 实时磁盘存储占用">
+            <span className="inline-flex items-center gap-1 text-slate-500" title="PostgreSQL实时磁盘存储占用">
               <HardDrive className="w-3 h-3 text-slate-400" />
               <span className="font-mono font-semibold text-slate-700">
                 {sysMetrics?.dbSize ?? '—'}
@@ -352,7 +352,7 @@ export default function App() {
                   value={globalQuery}
                   onFocus={() => setSearchFocused(true)}
                   onChange={(e) => setGlobalQuery(e.target.value)}
-                  placeholder="全局搜索 CVE-ID / 厂商 / 组件 / CWE..."
+                  placeholder="全局搜索CVE-ID/厂商/组件/CWE..."
                   className="w-full pl-9 pr-14 py-1.5 text-xs bg-slate-100/90 border border-slate-200/80 rounded-lg focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all"
                 />
                 {globalQuery ? (
@@ -437,7 +437,7 @@ export default function App() {
             {dashboardData && (
               <div
                 className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50/90 border border-indigo-200/70 text-[11px] text-indigo-700 font-medium shrink-0"
-                title="PostgreSQL 当前全库漏洞披露时间跨度"
+                title="PostgreSQL当前全库漏洞披露时间跨度"
               >
                 <Database className="w-3.5 h-3.5 text-indigo-500" />
                 <span>数据范围:</span>
@@ -487,7 +487,7 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>登录 / 注册</span>
+                <span>登录/注册</span>
               </button>
             )}
           </div>
@@ -501,12 +501,12 @@ export default function App() {
               <h1 className="text-xl font-bold text-slate-900 tracking-tight">
                 {activeTab === 'dashboard' && '漏洞态势大盘 (Vulnerability Intelligence Dashboard)'}
                 {activeTab === 'vulnerabilities' && '全量漏洞情报库 (Vulnerability Library)'}
-                {activeTab === 'exploits' && 'PoC 证据链与实战高危库 (Exploits & CISA KEV)'}
+                {activeTab === 'exploits' && 'PoC证据链与实战高危库 (Exploits & CISA KEV)'}
                 {activeTab === 'vendors' && '厂商与技术生态风险 (Vendors & OSV)'}
                 {activeTab === 'alerts' && '高危漏洞预警订阅中心 (Alert Subscriptions & Channels)'}
-                {activeTab === 'ai' && 'AI 通道与自动化安全规则工坊 (AI Defense Studio)'}
+                {activeTab === 'ai' && 'AI通道与自动化安全规则工坊 (AI Defense Studio)'}
                 {activeTab === 'sync' && '数据源配置与同步维护中心 (Data Source Management)'}
-                {activeTab === 'audit' && '账号安全、短信 MFA 与登录审计中心 (Auth & Audit Logs)'}
+                {activeTab === 'audit' && '账号安全、短信MFA与登录审计中心 (Auth & Audit Logs)'}
               </h1>
               {activeTab === 'dashboard' && dashboardData && (
                 <p className="text-xs text-slate-500 mt-0.5">

@@ -67,12 +67,12 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
             <Activity className="w-4 h-4 text-indigo-600" />
           </div>
           <div className="mt-2 text-2xl font-extrabold text-slate-900 font-mono">{stats.today_events}</div>
-          <div className="text-[11px] text-slate-400 mt-1">实时写入 PostgreSQL 审计表</div>
+          <div className="text-[11px] text-slate-400 mt-1">实时写入PostgreSQL审计表</div>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
           <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-            <span>异常 / 失败登录告警</span>
+            <span>异常/失败登录告警</span>
             <AlertTriangle className="w-4 h-4 text-rose-600" />
           </div>
           <div className="mt-2 text-2xl font-extrabold text-rose-600 font-mono">{stats.total_failed}</div>
@@ -85,7 +85,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
             <KeyRound className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="mt-2 text-2xl font-extrabold text-slate-900 font-mono">{stats.active_sessions}</div>
-          <div className="text-[11px] text-slate-400 mt-1">SHA-256 令牌摘要安全存储</div>
+          <div className="text-[11px] text-slate-400 mt-1">SHA-256令牌摘要安全存储</div>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
@@ -94,7 +94,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
             <Users className="w-4 h-4 text-indigo-600" />
           </div>
           <div className="mt-2 text-2xl font-extrabold text-slate-900 font-mono">{stats.total_users}</div>
-          <div className="text-[11px] text-slate-400 mt-1">scrypt 加盐哈希存储凭证</div>
+          <div className="text-[11px] text-slate-400 mt-1">scrypt加盐哈希存储凭证</div>
         </div>
       </div>
 
@@ -128,7 +128,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
             onClick={onOpenLogin}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
           >
-            <LogIn className="w-4 h-4" /> 登录 / 注册账号
+            <LogIn className="w-4 h-4" /> 登录/注册账号
           </button>
         )}
       </div>
@@ -175,7 +175,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
               <input
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="搜索账号 / IP / 详情..."
+                placeholder="搜索账号/IP/详情..."
                 className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
               />
             </form>
@@ -218,7 +218,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
                 <th className="py-2.5 px-3">用户名</th>
                 <th className="py-2.5 px-3">认证方式</th>
                 <th className="py-2.5 px-3">结果状态</th>
-                <th className="py-2.5 px-3">来源 IP</th>
+                <th className="py-2.5 px-3">来源IP</th>
                 <th className="py-2.5 px-5">审计详情</th>
               </tr>
             </thead>
@@ -226,7 +226,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
               {logs.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-400">
-                    暂无登录审计记录，点击右上角「登录 / 注册」即可自动生成完整安全审计轨迹。
+                    暂无登录审计记录，点击右上角「登录/注册」即可自动生成完整安全审计轨迹。
                   </td>
                 </tr>
               ) : (

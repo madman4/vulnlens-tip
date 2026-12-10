@@ -8,7 +8,7 @@ interface VennDiagramProps {
 
 const REGION_LABELS: Record<string, string> = {
   onlySolvable: '仅已有修复方案',
-  onlyExploit: '仅含公开 PoC/Exploit',
+  onlyExploit: '仅含公开PoC/Exploit',
   onlyRemote: '仅支持远程利用',
   solvableAndExploit: '可修复 + 公开利用',
   solvableAndRemote: '可修复 + 远程利用',
