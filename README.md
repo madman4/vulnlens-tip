@@ -16,26 +16,26 @@
 - **三环概览 + 扁平化三维度交叉韦恩图**：直观统计 `Pre-NVD 待补全`、`新增`、`更新` 及 `可修复 (Solvable) × 公开利用 (Exploit) × 远程利用 (Remote)` 交叉态势，点击任意区域直接下钻筛选。
 - **月度优先处置高危态势表 & 多维度指标分布**：包含 CVSS V3、CVSS V2、EPSS 利用概率、PoC 证据链层级、漏洞等级、CWE 与 OSV 生态分布。
 
-![漏洞态势大盘](docs/screenshots/01-dashboard.jpg)
+<img src="./docs/screenshots/01-dashboard.jpg" alt="漏洞态势大盘" width="100%" />
 
 ### 2. 全局秒搜与漏洞情报库
 - 支持 `Cmd / Ctrl + K` 快捷唤起全局即时搜索（按 CVE-ID、厂商、组件、CWE、关键词检索），支持 **日 / 周 / 月 / 年度（含具体年份/月份/自然周/单日选择器）** 与 **热门厂商 / 全部厂商** 组合筛选，并实时展示 **7 张筛选统计 KPI 卡片**（总数、超危、高危、中危、低危、CISA KEV、含公开 PoC）。
 - **实时回源补全**：搜索任意标准 `CVE-YYYY-NNNN+` 编号时，若本地库尚未收录，后端自动实时查询 `CVEProject/cvelistV5`、Google OSV 与 FIRST EPSS 并自动入库展示。
 - **全维度详情抽屉**：展示 CVSS V3/V2 评分、EPSS 利用概率、CISA KEV 标记、**Google OSV 精准受影响版本区间**、以及按实战可信度分层的 **PoC 证据链**（Tier 1 CISA KEV → Tier 2 Nuclei/Exploit-DB → Tier 3 PoC-in-GitHub）。
 
-![全量漏洞情报库](docs/screenshots/02-vuln-library.jpg)
+<img src="./docs/screenshots/02-vuln-library.jpg" alt="全量漏洞情报库" width="100%" />
 
 ### 3. 厂商与技术生态风险 (Vendors & OSV)
 - **Finviz 风格厂商漏洞热力图 (Treemap)**：深碳灰底框 + 7 级高/超危占比发散色阶（红高危 → 灰中性 → 绿低危），色块面积代表漏洞规模，支持按 **全部 / 日 / 周 / 月 / 季度 / 年度** 与 **漏洞总数 / 超高危 / KEV 在野 / 公开 PoC** 切换维度、一键隐藏 `Unknown` 及切换 `Top 40 / 60 / 100`，顶部右侧实时展示筛选后的风险等级统计，点击色块直接下钻查看该厂商全部 CVE。
 - **OSV 开源生态分布**：统计 `npm`、`PyPI`、`Go`、`Maven`、`NuGet`、`Packagist`、`RubyGems`、`crates.io` 等生态受影响漏洞规模。
 
-![厂商与技术生态风险 Finviz 热力图](docs/screenshots/03-vendors-treemap.jpg)
+<img src="./docs/screenshots/03-vendors-treemap.jpg" alt="厂商与技术生态风险 Finviz 热力图" width="100%" />
 
 ### 4. 高危漏洞预警订阅中心
 - 支持 **钉钉、飞书、企业微信、短信、邮件** 5 大通知通道。
 - 支持自定义触发条件（如仅推送超危 / CISA KEV / 高 EPSS / 特定厂商或组件）、一键测试推送与完整 `alert_logs` 推送审计。
 
-![高危漏洞预警订阅中心](docs/screenshots/04-alerts.png)
+<img src="./docs/screenshots/04-alerts.png" alt="高危漏洞预警订阅中心" width="100%" />
 
 ### 5. AI 安全规则工坊 (AI Defense Studio)
 - 支持接入 **DeepSeek、OpenAI、通义千问 (Qwen)、Google Gemini、本地 Ollama** 及任意 OpenAI 兼容接口。
@@ -43,12 +43,12 @@
 - 支持一次勾选多种规则类型（**WAF / ModSecurity、Suricata / Snort IDS、Nuclei YAML 模板、Sigma SIEM 日志规则、Python 自动化合规巡检脚本**），按任务队列依次执行并实时展示 `PENDING / RUNNING / OK / 已入库复用 / FAILED` 状态。
 - 生成的规则自动持久化至 PostgreSQL `ai_generated_rules` 表，同一 CVE + 规则类型自动命中缓存复用，避免重复消耗 Token。
 
-![AI 安全规则工坊](docs/screenshots/05-ai-studio.jpg)
+<img src="./docs/screenshots/05-ai-studio.jpg" alt="AI 安全规则工坊" width="100%" />
 
 ### 6. 数据源配置与维护中心
 - 可视化管理 7 大官方数据源与自定义源，支持 Cron 同步周期配置、启停开关、手动触发全量/增量同步及 `sync_logs` 同步历史追踪。
 
-![数据源配置与同步维护中心](docs/screenshots/06-sync-center.jpg)
+<img src="./docs/screenshots/06-sync-center.jpg" alt="数据源配置与同步维护中心" width="100%" />
 
 ### 7. 账号认证、登录审计与实时系统监控
 - **真实账号体系**：支持新账号注册与密码登录、服务端动态 SVG 图形验证码、`scrypt` 随机加盐密码存储、SHA-256 令牌会话管理与完整 `login_audit_logs` 访问审计。
