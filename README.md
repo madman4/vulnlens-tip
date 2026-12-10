@@ -112,35 +112,37 @@ cve_vuln/
 ## 四、快速开始（部署与使用）
 
 ### 环境要求
-- Docker & Docker Compose
-- （仅全量同步数据需要）Python 3.10+ 及 `psycopg2-binary`
+- **Docker & Docker Compose**（用于一键启动 PostgreSQL 16 + 后端 + 前端）
+- **Python 3.9+、`curl`、`git`**（仅用于首次及后续执行 7 源数据同步脚本 `real_ingest.py`，**仅使用 Python 标准库，无需安装任何第三方 pip 包**）
+- 能访问 GitHub / CISA / FIRST / Google OSV 静态下载链路的网络环境
 
 ### 1. 一键启动容器服务
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/madman4/cve_vuln.git
 cd cve_vuln
 docker compose up -d --build
 ```
 
-启动完成后访问：
+等待容器构建并健康启动（约 15~30 秒，backend 会自动在 PostgreSQL 中初始化全部表结构与默认管理员账号），访问：
 - **Web 控制台**：`http://localhost:8080`
-- **后端 API**：`http://127.0.0.1:3001/api/health`
-- **PostgreSQL**：`127.0.0.1:5432`（默认库 `vulnhub`，用户/密码 `vulnhub` / `vulnhub_pg_2026`）
+- **后端健康检查**：`http://127.0.0.1:3001/api/health`
+- **PostgreSQL**：`127.0.0.1:5432`（默认库 `vulnhub`，用户/密码 `vulnhub` / `vulnhub123`）
 
 ### 2. 同步 7 大官方真实漏洞数据
-首次部署完成后，执行官方数据全量拉取与入库（数据缓存下载至本地 `data/feeds/`，已加入 `.gitignore`）：
+首次部署完成时数据库为空（页面可正常访问，但漏洞数为 0）。在项目根目录直接执行全量同步脚本即可自动拉取并入库全部 7 个官方源（缓存至本地 `data/feeds/`，已加入 `.gitignore`）：
 ```bash
-pip install psycopg2-binary
 python3 server/sync/real_ingest.py --stage all
 ```
-也支持按阶段单独更新（例如每日增量刷新 EPSS / KEV / Nuclei）：
+也支持按阶段单独增量刷新（可选阶段：`all`、`cvelist`、`kev`、`epss`、`edb`、`nuclei`、`poc_github`、`osv`、`finalize`）：
 ```bash
 python3 server/sync/real_ingest.py --stage kev
 python3 server/sync/real_ingest.py --stage epss
-python3 server/sync/real_ingest.py --stage poc
+python3 server/sync/real_ingest.py --stage nuclei
+python3 server/sync/real_ingest.py --stage poc_github
 python3 server/sync/real_ingest.py --stage osv
+python3 server/sync/real_ingest.py --stage finalize
 ```
-或直接在页面 **「数据源配置中心」** 中配置 Cron 周期并点击手动同步。
+> 提示：如需强制忽略本地缓存重新下载官方最新压缩包，可追加 `--force-download` 参数。
 
 ### 3. 默认账号与注册
 - 初始管理员账号：`admin` / `Admin@2026`
@@ -150,11 +152,12 @@ python3 server/sync/real_ingest.py --stage osv
 
 ## 五、环境变量配置（可选）
 
-生产环境部署时可在 `docker-compose.yml` 或 `.env` 中配置以下安全项：
+生产环境部署时可在 `docker-compose.yml` 同级目录创建 `.env` 文件配置以下项：
 
 | 变量名 | 说明 | 默认值 |
 | :--- | :--- | :--- |
-| `DATABASE_URL` | PostgreSQL 连接串 | `postgresql://vulnhub:vulnhub_pg_2026@postgres:5432/vulnhub` |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | PostgreSQL 账号、密码与库名 | `vulnhub` / `vulnhub123` / `vulnhub` |
+| `WEB_PORT` / `API_PORT` / `PG_PORT` | 前端、后端、数据库宿主机映射端口 | `8080` / `3001` / `5432` |
 | `ADMIN_API_TOKEN` | 开启后，修改数据源/预警/AI 通道等写接口需携带 `Authorization: Bearer <token>` | 未设置（本地内网免密模式） |
 | `CORS_ORIGINS` | 允许跨域访问的前端 Origin 列表（逗号分隔） | `http://localhost:8080,http://127.0.0.1:8080` |
 
