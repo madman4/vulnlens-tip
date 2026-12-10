@@ -67,7 +67,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
             <Activity className="w-4 h-4 text-indigo-600" />
           </div>
           <div className="mt-2 text-2xl font-extrabold text-slate-900 font-mono">{stats.today_events}</div>
-          <div className="text-[11px] text-slate-400 mt-1">实时写入PostgreSQL审计表</div>
+          <div className="text-[11px] text-slate-400 mt-1">全链路实时留痕审计</div>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">

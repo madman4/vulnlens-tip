@@ -140,11 +140,11 @@ export const SyncCenterView: React.FC = () => {
           <div className="space-y-1.5 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-medium">
               <KeyRound className="w-3.5 h-3.5" />
-              PostgreSQL 16持久化 · 零API Key · 支持自定义数据源维护
+              全量持久化存储 · 零API Key · 支持自定义数据源维护
             </div>
             <h2 className="text-lg font-bold">多源漏洞情报配置与增量同步中心</h2>
             <p className="text-xs text-indigo-100/90 leading-relaxed">
-              支持维护Git仓库、静态JSON/CSV直链及自定义威胁情报源；配置Cron定时调度周期、启停状态，并通过CVE-ID主键自动入库PostgreSQL。
+              支持维护Git仓库、静态JSON/CSV直链及自定义威胁情报源；配置Cron定时调度周期、启停状态，并通过CVE-ID主键自动关联入库。
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -287,7 +287,7 @@ export const SyncCenterView: React.FC = () => {
       {/* Sync Execution Logs Table */}
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900">同步执行审计日志 (PostgreSQL sync_logs)</h3>
+          <h3 className="text-sm font-bold text-slate-900">同步执行审计日志</h3>
           <span className="text-xs text-slate-400">最近20条记录</span>
         </div>
         <div className="overflow-x-auto">

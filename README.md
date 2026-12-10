@@ -1,6 +1,8 @@
-# VulnHub AVD — 企业级全量漏洞情报与威胁态势平台
+# VulnLens TIP — 企业级全量漏洞情报与威胁态势平台
 
-**VulnHub AVD** 是一款参考 **阿里云漏洞库 (AVD)**、**Flashpoint Ignite** 视觉交互打造的企业级漏洞情报管理、威胁态势分析、情报订阅、高危预警与AI防护规则生成平台，主要解决企业级跟踪互联网高危漏洞情报信息，指导开展漏洞应急工作，让日常运营工作变被动为主动。
+> **VulnLens Threat Intelligence & Posture Platform**
+
+**VulnLens TIP** 是一款参考 **阿里云漏洞库 (AVD)**、**Flashpoint Ignite** 视觉交互打造的企业级漏洞情报管理、威胁态势分析、情报订阅、高危预警与AI防护规则生成平台，主要解决企业级跟踪互联网高危漏洞情报信息，指导开展漏洞应急工作，让日常运营工作变被动为主动。
 
 系统采用 **7 大官方开源漏洞数据源**，基于 Git 仓库增量同步 + 官方静态 CSV/JSON/ZIP 直链，**零 API Key 门槛、无请求频率限制**，全部以标准 `CVE-ID` 主键一键关联入库 PostgreSQL 16，开箱即用。
 
@@ -86,7 +88,7 @@ flowchart LR
 
 ### 目录结构
 ```text
-cve_vuln/
+vulnlens-tip/
 ├── docker-compose.yml           # PostgreSQL 16 + Backend + Frontend 容器编排
 ├── Dockerfile.backend           # Node.js 22 后端镜像
 ├── Dockerfile.frontend          # Vite 构建 + Nginx 1.27 静态托管与反代
@@ -130,8 +132,8 @@ cve_vuln/
 
 ### 1. 一键启动容器服务
 ```bash
-git clone https://github.com/madman4/cve_vuln.git
-cd cve_vuln
+git clone https://github.com/madman4/vulnlens-tip.git
+cd vulnlens-tip
 docker compose up -d --build
 ```
 

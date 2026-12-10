@@ -57,7 +57,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; sub: string; icon: React.Rea
   { id: 'vendors', label: '厂商与生态', sub: 'Vendors & OSV', icon: <Building2 className="w-4 h-4" /> },
   { id: 'alerts', label: '高危预警订阅', sub: '钉钉/飞书/企微/短信/邮件', icon: <Bell className="w-4 h-4" /> },
   { id: 'ai', label: 'AI规则工坊', sub: '检测与防护脚本生成', icon: <Bot className="w-4 h-4" /> },
-  { id: 'sync', label: '数据源配置中心', sub: 'PG多源同步维护', icon: <Database className="w-4 h-4" /> },
+  { id: 'sync', label: '数据源配置中心', sub: '多源自动同步维护', icon: <Database className="w-4 h-4" /> },
   { id: 'audit', label: '账号与安全审计', sub: '注册登录 · 访问审计', icon: <ShieldCheck className="w-4 h-4" /> },
 ];
 
@@ -224,7 +224,7 @@ export default function App() {
           </div>
           <div>
             <div className="text-sm font-extrabold tracking-tight text-slate-900 leading-none">
-              VulnHub <span className="text-indigo-600">AVD</span>
+              VulnLens <span className="text-indigo-600">TIP</span>
             </div>
             <div className="text-[10px] text-slate-400 font-medium mt-0.5">
               漏洞情报与威胁态势中心
@@ -295,7 +295,7 @@ export default function App() {
           </div>
 
           <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px]">
-            <span className="inline-flex items-center gap-1 text-slate-500" title="PostgreSQL实时磁盘存储占用">
+            <span className="inline-flex items-center gap-1 text-slate-500" title="数据库实时存储占用">
               <HardDrive className="w-3 h-3 text-slate-400" />
               <span className="font-mono font-semibold text-slate-700">
                 {sysMetrics?.dbSize ?? '—'}
@@ -321,7 +321,7 @@ export default function App() {
               <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
                 <Flame className="w-4 h-4" />
               </div>
-              <span className="font-bold text-sm">VulnHub</span>
+              <span className="font-bold text-sm">VulnLens</span>
             </div>
 
             <div className="hidden md:flex items-center gap-1 text-xs">
@@ -437,7 +437,7 @@ export default function App() {
             {dashboardData && (
               <div
                 className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50/90 border border-indigo-200/70 text-[11px] text-indigo-700 font-medium shrink-0"
-                title="PostgreSQL当前全库漏洞披露时间跨度"
+                title="当前全库漏洞披露时间跨度"
               >
                 <Database className="w-3.5 h-3.5 text-indigo-500" />
                 <span>数据范围:</span>

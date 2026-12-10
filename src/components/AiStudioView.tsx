@@ -359,7 +359,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
           </div>
           <h2 className="text-lg font-bold">基于漏洞情报与PoC自动生成检测/防护规则与脚本</h2>
           <p className="text-xs text-indigo-100/85 leading-relaxed">
-            支持对接DeepSeek/OpenAI/通义千问/本地Ollama等OpenAI兼容大模型通道，自动输出ModSecurity WAF虚拟补丁、Suricata IDS规则、Nuclei无害检测模板、Sigma日志规则及Python合规巡检脚本，结果持久化至PostgreSQL。
+            支持对接DeepSeek/OpenAI/通义千问/本地Ollama等OpenAI兼容大模型通道，自动输出ModSecurity WAF虚拟补丁、Suricata IDS规则、Nuclei无害检测模板、Sigma日志规则及Python合规巡检脚本，生成结果自动归档至本地规则库，支持一键导出与复用。
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -492,7 +492,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                           {st?.status === 'ok' && (
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-mono font-bold"
-                              title="新生成并已入库PostgreSQL，点击预览"
+                              title="新生成并已归档至规则库，点击预览"
                             >
                               <CheckCircle2 className="w-3 h-3" />
                               OK {st.durationMs ? `${(st.durationMs / 1000).toFixed(1)}s` : ''}
@@ -501,7 +501,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                           {st?.status === 'cached' && (
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[10px] font-mono font-bold"
-                              title="命中PostgreSQL已有规则，零Token消耗直接复用"
+                              title="命中规则库已有结果，零Token消耗直接复用"
                             >
                               <CheckCircle2 className="w-3 h-3" />
                               已入库复用
@@ -546,7 +546,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ initialCveId = '', i
                     onChange={(e) => setForceRegenerate(e.target.checked)}
                     className="rounded text-indigo-600"
                   />
-                  <span>强制重新生成（默认优先复用PG已有规则，不重复消耗Token）</span>
+                  <span>强制重新生成（默认优先复用规则库已有结果，不重复消耗Token）</span>
                 </label>
               </div>
 
