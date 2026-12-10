@@ -16,18 +16,26 @@
 - **三环概览 + 扁平化三维度交叉韦恩图**：直观统计 `Pre-NVD 待补全`、`新增`、`更新` 及 `可修复 (Solvable) × 公开利用 (Exploit) × 远程利用 (Remote)` 交叉态势，点击任意区域直接下钻筛选。
 - **月度优先处置高危态势表 & 多维度指标分布**：包含 CVSS V3、CVSS V2、EPSS 利用概率、PoC 证据链层级、漏洞等级、CWE 与 OSV 生态分布。
 
+![漏洞态势大盘](docs/screenshots/01-dashboard.jpg)
+
 ### 2. 全局秒搜与漏洞情报库
-- 支持 `Cmd / Ctrl + K` 快捷唤起全局即时搜索（按 CVE-ID、厂商、组件、CWE、关键词检索）。
+- 支持 `Cmd / Ctrl + K` 快捷唤起全局即时搜索（按 CVE-ID、厂商、组件、CWE、关键词检索），支持 **日 / 周 / 月 / 年度（含具体年份/月份/自然周/单日选择器）** 与 **热门厂商 / 全部厂商** 组合筛选，并实时展示 **7 张筛选统计 KPI 卡片**（总数、超危、高危、中危、低危、CISA KEV、含公开 PoC）。
 - **实时回源补全**：搜索任意标准 `CVE-YYYY-NNNN+` 编号时，若本地库尚未收录，后端自动实时查询 `CVEProject/cvelistV5`、Google OSV 与 FIRST EPSS 并自动入库展示。
 - **全维度详情抽屉**：展示 CVSS V3/V2 评分、EPSS 利用概率、CISA KEV 标记、**Google OSV 精准受影响版本区间**、以及按实战可信度分层的 **PoC 证据链**（Tier 1 CISA KEV → Tier 2 Nuclei/Exploit-DB → Tier 3 PoC-in-GitHub）。
 
+![全量漏洞情报库](docs/screenshots/02-vuln-library.jpg)
+
 ### 3. 厂商与技术生态风险 (Vendors & OSV)
-- **Finviz 风格厂商漏洞热力图 (Treemap)**：深碳灰底框 + 7 级高/超危占比发散色阶（红高危 → 灰中性 → 绿低危），色块面积代表漏洞规模，支持按 **漏洞总数 / 超高危 / KEV 在野 / 公开 PoC** 切换维度、一键隐藏 `Unknown` 及切换 `Top 40 / 60 / 100`，点击色块直接下钻查看该厂商全部 CVE。
+- **Finviz 风格厂商漏洞热力图 (Treemap)**：深碳灰底框 + 7 级高/超危占比发散色阶（红高危 → 灰中性 → 绿低危），色块面积代表漏洞规模，支持按 **全部 / 日 / 周 / 月 / 季度 / 年度** 与 **漏洞总数 / 超高危 / KEV 在野 / 公开 PoC** 切换维度、一键隐藏 `Unknown` 及切换 `Top 40 / 60 / 100`，顶部右侧实时展示筛选后的风险等级统计，点击色块直接下钻查看该厂商全部 CVE。
 - **OSV 开源生态分布**：统计 `npm`、`PyPI`、`Go`、`Maven`、`NuGet`、`Packagist`、`RubyGems`、`crates.io` 等生态受影响漏洞规模。
+
+![厂商与技术生态风险 Finviz 热力图](docs/screenshots/03-vendors-treemap.jpg)
 
 ### 4. 高危漏洞预警订阅中心
 - 支持 **钉钉、飞书、企业微信、短信、邮件** 5 大通知通道。
 - 支持自定义触发条件（如仅推送超危 / CISA KEV / 高 EPSS / 特定厂商或组件）、一键测试推送与完整 `alert_logs` 推送审计。
+
+![高危漏洞预警订阅中心](docs/screenshots/04-alerts.png)
 
 ### 5. AI 安全规则工坊 (AI Defense Studio)
 - 支持接入 **DeepSeek、OpenAI、通义千问 (Qwen)、Google Gemini、本地 Ollama** 及任意 OpenAI 兼容接口。
@@ -35,8 +43,12 @@
 - 支持一次勾选多种规则类型（**WAF / ModSecurity、Suricata / Snort IDS、Nuclei YAML 模板、Sigma SIEM 日志规则、Python 自动化合规巡检脚本**），按任务队列依次执行并实时展示 `PENDING / RUNNING / OK / 已入库复用 / FAILED` 状态。
 - 生成的规则自动持久化至 PostgreSQL `ai_generated_rules` 表，同一 CVE + 规则类型自动命中缓存复用，避免重复消耗 Token。
 
+![AI 安全规则工坊](docs/screenshots/05-ai-studio.jpg)
+
 ### 6. 数据源配置与维护中心
 - 可视化管理 7 大官方数据源与自定义源，支持 Cron 同步周期配置、启停开关、手动触发全量/增量同步及 `sync_logs` 同步历史追踪。
+
+![数据源配置与同步维护中心](docs/screenshots/06-sync-center.jpg)
 
 ### 7. 账号认证、登录审计与实时系统监控
 - **真实账号体系**：支持新账号注册与密码登录、服务端动态 SVG 图形验证码、`scrypt` 随机加盐密码存储、SHA-256 令牌会话管理与完整 `login_audit_logs` 访问审计。
@@ -170,3 +182,26 @@ python3 server/sync/real_ingest.py --stage finalize
 - **防密钥外带与泄露**：AI API Key、预警 Webhook Secret 返回前端前强制掩码脱敏；修改 AI Base URL 时禁止复用已存密钥发起测试请求。
 - **防 XSS 与点击劫持**：外部链接统一经 `safeUrl.ts` 校验协议（拦截 `javascript:` / `data:`），Nginx 启用 `X-Frame-Options`、`X-Content-Type-Options`、`Referrer-Policy` 等安全响应头。
 - **最小端口暴露**：PostgreSQL 与后端 API 默认仅绑定 `127.0.0.1`，对外统一由 Nginx 暴露。
+
+---
+
+## 七、数据源开源许可说明与免责声明
+
+### 1. 上游数据源许可与归属声明
+本项目本身**不在代码仓库中打包、托管或分发任何上游漏洞数据集或漏洞利用代码（PoC / EXP）**，所有数据均由部署方自行通过官方公开接口同步至本地数据库。各上游数据源的版权与许可归原发布方所有，使用与二次分发请遵守对应协议：
+
+| 数据源 | 发布机构 | 适用协议 / 条款 | 本项目集成方式与合规说明 |
+| :--- | :--- | :--- | :--- |
+| **CVEProject / cvelistV5** | CVE Program / MITRE | [CVE Terms of Use](https://www.cve.org/Legal/TermsOfUse) | 公开免费、允许商业与非商业使用，保留标准 CVE 编号与归属 |
+| **CISA KEV** | 美国网络安全和基础设施安全局 (CISA) | Public Domain（公共领域） | 无版权限制，直接引用在野利用状态与到期日期 |
+| **Google OSV** | Google (`osv.dev`) | **CC-BY-4.0**（数据） | 遵循署名义务，明确标注受影响版本区间来源于 Google OSV |
+| **FIRST EPSS** | FIRST.org | [EPSS Terms of Use](https://www.first.org/epss/) | 遵循来源署名要求，仅用于风险优先级辅助评估 |
+| **Nuclei Templates** | ProjectDiscovery | **MIT License** | 仅索引 CVE 关联元数据与官方仓库链接，不打包分发模板源码 |
+| **Exploit-DB** | OffSec | GPL v2/v3（仓库脚本） | **仅解析 `files_exploits.csv` 索引映射与外链**，不托管、不分发利用脚本 |
+| **PoC-in-GitHub** | `nomi-sec` 及各 GitHub 作者 | 各上游仓库独立协议 | **仅提取 CVE-ID 与 GitHub 仓库链接元数据**，不托管任何第三方 PoC 代码 |
+
+### 2. 合法合规使用与免责条款
+1. **仅限防御与授权用途**：本项目定位为**企业防御性漏洞情报管理、资产风险评估与安全规则生成平台**。平台中索引的外部 PoC/EXP 链接、无害化检测模板及 AI 生成的防护/巡检脚本，**仅限用于已获得明确书面授权的自身网络与信息系统安全防御、漏洞修复验证及合规审计**，严禁用于任何未经授权的扫描、渗透测试或恶意攻击行为。任何违反《中华人民共和国网络安全法》《数据安全法》《网络产品安全漏洞管理规定》或当地法律法规的行为，均由使用者自行承担全部法律责任，项目作者不承担任何连带责任。
+2. **数据按现状（AS-IS）提供**：所有漏洞情报、评分（CVSS / EPSS）与版本区间均自动同步自上游公开源，可能存在延迟、上游口径调整或信息不完整的情况，本项目不对数据的绝对准确性、完整性或适用性作任何明示或暗示担保。
+3. **AI 生成规则的灰度验证要求**：AI 规则工坊生成的 WAF / Suricata / Nuclei / Sigma / Python 脚本仅作为安全运营辅助参考，**在生产环境上线前务必经过人工复核与灰度测试**，避免因规则误报、误拦截或语法差异影响业务可用性。
+4. **品牌与商标独立声明**：本项目部分界面交互灵感参考了业界优秀安全与金融可视化产品（如阿里云 AVD、Flashpoint Ignite、Finviz），但与上述任何公司或产品均**无任何隶属、授权或背书关系**。
