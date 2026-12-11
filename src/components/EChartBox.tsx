@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import * as echarts from 'echarts';
 import type { EChartsOption } from 'echarts';
+import { useI18n } from '../i18n/I18nContext';
+import { translateZhToEn } from '../i18n/translations';
 
 interface EChartBoxProps {
   option: EChartsOption;
@@ -10,6 +12,33 @@ interface EChartBoxProps {
   onDataZoomChange?: (startPct: number, endPct: number) => void;
 }
 
+function translateChartValue(val: any, depth = 0): any {
+  if (depth > 8 || val == null) return val;
+  if (typeof val === 'string') return translateZhToEn(val);
+  if (typeof val === 'function') {
+    return (...args: any[]) => {
+      const res = val(...args);
+      return typeof res === 'string' ? translateZhToEn(res) : res;
+    };
+  }
+  if (Array.isArray(val)) {
+    return val.map((item) => translateChartValue(item, depth + 1));
+  }
+  if (typeof val === 'object') {
+    const out: Record<string, any> = {};
+    for (const k of Object.keys(val)) {
+      // Preserve raw color/style/numeric keys directly; translate text-bearing structures
+      if (k === 'color' || k === 'backgroundColor' || k === 'borderColor' || k === 'type' || k === 'id') {
+        out[k] = val[k];
+      } else {
+        out[k] = translateChartValue(val[k], depth + 1);
+      }
+    }
+    return out;
+  }
+  return val;
+}
+
 export const EChartBox: React.FC<EChartBoxProps> = ({
   option,
   height = 280,
@@ -17,6 +46,7 @@ export const EChartBox: React.FC<EChartBoxProps> = ({
   onChartClick,
   onDataZoomChange,
 }) => {
+  const { lang } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
 
@@ -42,8 +72,9 @@ export const EChartBox: React.FC<EChartBoxProps> = ({
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    chart.setOption(option, { notMerge: true });
-  }, [option]);
+    const finalOption = lang === 'en' ? (translateChartValue(option) as EChartsOption) : option;
+    chart.setOption(finalOption, { notMerge: true });
+  }, [option, lang]);
 
   useEffect(() => {
     const chart = chartRef.current;

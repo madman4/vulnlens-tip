@@ -7,6 +7,7 @@ import {
   Cpu,
   Database,
   Flame,
+  Globe,
   HardDrive,
   LayoutDashboard,
   LogIn,
@@ -46,6 +47,7 @@ import { SyncCenterView } from './components/SyncCenterView';
 import { VendorsView } from './components/VendorsView';
 import { VulnDetailDrawer } from './components/VulnDetailDrawer';
 import { VulnLibraryView } from './components/VulnLibraryView';
+import { useI18n } from './i18n/I18nContext';
 import type { AuthUser, DashboardData, NavTab, Severity, TimeRange, VulnFilterState } from './types';
 
 const TIME_RANGES: Array<{ key: TimeRange; label: string }> = [
@@ -97,6 +99,7 @@ const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 const HEADER_QUICK_TABS: NavTab[] = ['dashboard', 'hot_intel', 'soar', 'ai'];
 
 export default function App() {
+  const { lang, toggleLang } = useI18n();
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [timeRange, setTimeRange] = useState<TimeRange>('month');
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
@@ -494,8 +497,19 @@ export default function App() {
             )}
           </div>
 
-          {/* Right: Live Natural Clock + User Auth Pill */}
+          {/* Right: Language Switcher + Live Natural Clock + User Auth Pill */}
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleLang}
+              data-no-i18n="true"
+              title={lang === 'zh' ? 'Switch to English' : '切换为简体中文'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold shadow-2xs transition-colors cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 text-indigo-600" />
+              <span>{lang === 'zh' ? 'EN' : '中文'}</span>
+            </button>
+
             <div
               className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 text-slate-100 text-[11px] font-mono font-medium tabular-nums shadow-2xs"
               title="当前系统自然时间"
