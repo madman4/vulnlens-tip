@@ -247,6 +247,38 @@ export async function initSchema() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS idx_login_audit_created ON login_audit_logs(created_at DESC);
+
+    -- Hot Threat Intelligence Articles (Security Media / Reddit / Vendor Blogs) & Hotspot Scores
+    CREATE TABLE IF NOT EXISTS intel_articles (
+      id TEXT PRIMARY KEY,
+      source_domain TEXT NOT NULL,
+      source_name TEXT NOT NULL,
+      title TEXT NOT NULL,
+      url TEXT UNIQUE NOT NULL,
+      summary TEXT DEFAULT '',
+      published_at TIMESTAMPTZ DEFAULT NOW(),
+      extracted_cves TEXT[] DEFAULT '{}',
+      matched_components TEXT[] DEFAULT '{}',
+      hype_keywords TEXT[] DEFAULT '{}',
+      authority_weight REAL DEFAULT 1.0,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_intel_articles_pub ON intel_articles(published_at DESC);
+
+    CREATE TABLE IF NOT EXISTS intel_hotspots (
+      cve_id TEXT PRIMARY KEY,
+      click_count INTEGER DEFAULT 0,
+      media_mentions INTEGER DEFAULT 0,
+      hype_score REAL DEFAULT 0,
+      exploit_ease_score REAL DEFAULT 0,
+      emergency_score REAL DEFAULT 0,
+      matched_components TEXT[] DEFAULT '{}',
+      ai_verdict TEXT,
+      ai_exploit_difficulty TEXT,
+      ai_summary TEXT,
+      ai_analyzed_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
   `);
 }
 

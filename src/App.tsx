@@ -16,12 +16,15 @@ import {
   Search,
   Shield,
   ShieldCheck,
+  Siren,
   Terminal,
+  TrendingUp,
   UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import {
+  createSoarIncident,
   fetchCurrentUser,
   fetchDashboard,
   fetchSuggestions,
@@ -34,8 +37,11 @@ import { AiStudioView } from './components/AiStudioView';
 import { AlertsView } from './components/AlertsView';
 import { AuthModal } from './components/AuthModal';
 import { DashboardView } from './components/DashboardView';
+import { ExecutiveDashboardView } from './components/ExecutiveDashboardView';
+import { HotIntelView } from './components/HotIntelView';
 import { SecurityAuditView } from './components/SecurityAuditView';
 import { KevBadge, SeverityBadge } from './components/SeverityBadge';
+import { SoarCenterView } from './components/SoarCenterView';
 import { SyncCenterView } from './components/SyncCenterView';
 import { VendorsView } from './components/VendorsView';
 import { VulnDetailDrawer } from './components/VulnDetailDrawer';
@@ -50,16 +56,45 @@ const TIME_RANGES: Array<{ key: TimeRange; label: string }> = [
   { key: 'year', label: '年度' },
 ];
 
-const NAV_ITEMS: Array<{ id: NavTab; label: string; sub: string; icon: React.ReactNode }> = [
-  { id: 'dashboard', label: '态势大盘', sub: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
-  { id: 'vulnerabilities', label: '漏洞情报库', sub: 'Vulnerabilities', icon: <Shield className="w-4 h-4" /> },
-  { id: 'exploits', label: 'PoC与实战利用', sub: 'Exploits & KEV', icon: <Terminal className="w-4 h-4" /> },
-  { id: 'vendors', label: '厂商与生态', sub: 'Vendors & OSV', icon: <Building2 className="w-4 h-4" /> },
-  { id: 'alerts', label: '高危预警订阅', sub: '钉钉/飞书/企微/短信/邮件', icon: <Bell className="w-4 h-4" /> },
-  { id: 'ai', label: 'AI规则工坊', sub: '检测与防护脚本生成', icon: <Bot className="w-4 h-4" /> },
-  { id: 'sync', label: '数据源配置中心', sub: '多源自动同步维护', icon: <Database className="w-4 h-4" /> },
-  { id: 'audit', label: '账号与安全审计', sub: '注册登录 · 访问审计', icon: <ShieldCheck className="w-4 h-4" /> },
+const NAV_GROUPS: Array<{
+  title: string;
+  items: Array<{ id: NavTab; label: string; sub: string; icon: React.ReactNode }>;
+}> = [
+  {
+    title: '全局总览',
+    items: [
+      { id: 'dashboard', label: '态势大盘', sub: '全局运营与应急总览', icon: <LayoutDashboard className="w-4 h-4" /> },
+    ],
+  },
+  {
+    title: '01 · 情报监测与预警',
+    items: [
+      { id: 'hot_intel', label: '热点情报研判', sub: '全网热度·企业组件降噪', icon: <Flame className="w-4 h-4" /> },
+      { id: 'trends', label: '漏洞趋势大盘', sub: 'CVE全量趋势与多维分析', icon: <TrendingUp className="w-4 h-4" /> },
+      { id: 'vulnerabilities', label: '漏洞情报库', sub: '全量CVE多维检索', icon: <Shield className="w-4 h-4" /> },
+      { id: 'exploits', label: 'PoC与实战利用', sub: 'Exploits & KEV', icon: <Terminal className="w-4 h-4" /> },
+      { id: 'vendors', label: '厂商与生态', sub: 'Finviz热力图 & OSV', icon: <Building2 className="w-4 h-4" /> },
+      { id: 'alerts', label: '高危预警订阅', sub: '钉钉/飞书/企微/短信/邮件', icon: <Bell className="w-4 h-4" /> },
+    ],
+  },
+  {
+    title: '02 · 应急响应处置',
+    items: [
+      { id: 'soar', label: '应急响应指挥台', sub: '事件立案·工单·多IM战报', icon: <Siren className="w-4 h-4" /> },
+    ],
+  },
+  {
+    title: '03 · 检测·防护·遥感监控',
+    items: [
+      { id: 'ai', label: 'AI规则工坊', sub: '检测/防护/监控规则生成', icon: <Bot className="w-4 h-4" /> },
+      { id: 'sync', label: '数据源配置中心', sub: '多源自动同步维护', icon: <Database className="w-4 h-4" /> },
+      { id: 'audit', label: '账号与安全审计', sub: '注册登录 · 访问审计', icon: <ShieldCheck className="w-4 h-4" /> },
+    ],
+  },
 ];
+
+const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+const HEADER_QUICK_TABS: NavTab[] = ['dashboard', 'hot_intel', 'soar', 'ai'];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
@@ -74,6 +109,7 @@ export default function App() {
   });
 
   const [selectedCveId, setSelectedCveId] = useState<string | null>(null);
+  const [activeSoarIncidentId, setActiveSoarIncidentId] = useState<string | null>(null);
   const [aiContext, setAiContext] = useState<{ cveId: string; poc: string }>({ cveId: '', poc: '' });
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -232,28 +268,35 @@ export default function App() {
           </div>
         </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all cursor-pointer ${
-                  active
-                    ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <span className={active ? 'text-indigo-600' : 'text-slate-400'}>{item.icon}</span>
-                <div className="min-w-0">
-                  <div className="text-xs leading-tight">{item.label}</div>
-                  <div className="text-[10px] text-slate-400 font-normal">{item.sub}</div>
-                </div>
-              </button>
-            );
-          })}
+        {/* Grouped Workflow Navigation Links */}
+        <nav className="flex-1 overflow-y-auto px-3 py-2.5 space-y-3.5">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="space-y-1">
+              <div className="px-2.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                {group.title}
+              </div>
+              {group.items.map((item) => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-all cursor-pointer ${
+                      active
+                        ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className={active ? 'text-indigo-600' : 'text-slate-400'}>{item.icon}</span>
+                    <div className="min-w-0">
+                      <div className="text-xs leading-tight">{item.label}</div>
+                      <div className="text-[10px] text-slate-400 font-normal truncate">{item.sub}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         {/* Bottom Real-Time System Metrics Widget (CPU / Memory / DB Storage / Online Users) */}
@@ -325,19 +368,22 @@ export default function App() {
             </div>
 
             <div className="hidden md:flex items-center gap-1 text-xs">
-              {NAV_ITEMS.slice(0, 4).map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
-                    activeTab === item.id
-                      ? 'text-indigo-700 bg-indigo-50/80 font-semibold'
-                      : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/70'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+              {HEADER_QUICK_TABS.map((tabId) => {
+                const item = NAV_ITEMS.find((n) => n.id === tabId)!;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                      activeTab === item.id
+                        ? 'text-indigo-700 bg-indigo-50/80 font-semibold'
+                        : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/70'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -499,23 +545,31 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-                {activeTab === 'dashboard' && '漏洞态势大盘 (Vulnerability Intelligence Dashboard)'}
+                {activeTab === 'dashboard' && '安全运营与应急态势大盘 (Executive Posture & Ops Command)'}
+                {activeTab === 'trends' && '漏洞趋势大盘 (Vulnerability Trends & Analytics)'}
+                {activeTab === 'hot_intel' && '全网热点情报与企业组件应急研判 (Hot Intel Radar)'}
                 {activeTab === 'vulnerabilities' && '全量漏洞情报库 (Vulnerability Library)'}
                 {activeTab === 'exploits' && 'PoC证据链与实战高危库 (Exploits & CISA KEV)'}
                 {activeTab === 'vendors' && '厂商与技术生态风险 (Vendors & OSV)'}
+                {activeTab === 'soar' && '应急响应与自动化处置指挥台 (SOAR War Room)'}
                 {activeTab === 'alerts' && '高危漏洞预警订阅中心 (Alert Subscriptions & Channels)'}
                 {activeTab === 'ai' && 'AI通道与自动化安全规则工坊 (AI Defense Studio)'}
                 {activeTab === 'sync' && '数据源配置与同步维护中心 (Data Source Management)'}
-                {activeTab === 'audit' && '账号安全、短信MFA与登录审计中心 (Auth & Audit Logs)'}
+                {activeTab === 'audit' && '账号安全与登录审计中心 (Auth & Audit Logs)'}
               </h1>
-              {activeTab === 'dashboard' && dashboardData && (
+              {activeTab === 'trends' && dashboardData && (
                 <p className="text-xs text-slate-500 mt-0.5">
                   卡片与分布统计周期：<b className="text-indigo-600 font-mono">{dashboardData.meta.calendarYear} 自然年（{dashboardData.meta.startDate} ~ {dashboardData.meta.endDate}）</b> · 趋势曲线：{dashboardData.meta.label}
                 </p>
               )}
+              {activeTab === 'dashboard' && (
+                <p className="text-xs text-slate-500 mt-0.5">
+                  全链路态势总览：全网热点情报 → 企业通用组件降噪 → SOAR应急处置闭环 → AI防线覆盖
+                </p>
+              )}
             </div>
 
-            {activeTab === 'dashboard' && (
+            {activeTab === 'trends' && (
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setActiveTab('sync')}
@@ -530,6 +584,27 @@ export default function App() {
 
           {/* Active View */}
           {activeTab === 'dashboard' && (
+            <ExecutiveDashboardView
+              dashboardData={dashboardData}
+              onNavigate={setActiveTab}
+              onOpenCveDetail={setSelectedCveId}
+              onOpenSoarIncident={(incId) => {
+                setActiveSoarIncidentId(incId);
+                setActiveTab('soar');
+              }}
+              onStartSoarIncident={async (cveId) => {
+                const res = await createSoarIncident({
+                  cve_id: cveId,
+                  commander: currentUser?.username || 'admin',
+                  trigger_source: 'executive_dashboard',
+                });
+                setActiveSoarIncidentId(res.incident.id);
+                setActiveTab('soar');
+              }}
+            />
+          )}
+
+          {activeTab === 'trends' && (
             <DashboardView
               data={dashboardData}
               loading={dashboardLoading}
@@ -537,6 +612,21 @@ export default function App() {
               onChangeTimeRange={setTimeRange}
               onOpenDetail={setSelectedCveId}
               onDrillDown={handleDrillDown}
+            />
+          )}
+
+          {activeTab === 'hot_intel' && (
+            <HotIntelView
+              onOpenCveDetail={setSelectedCveId}
+              onStartSoarIncident={async (cveId) => {
+                const res = await createSoarIncident({
+                  cve_id: cveId,
+                  commander: currentUser?.username || 'admin',
+                  trigger_source: 'hot_intel_radar',
+                });
+                setActiveSoarIncidentId(res.incident.id);
+                setActiveTab('soar');
+              }}
             />
           )}
 
@@ -560,6 +650,18 @@ export default function App() {
 
           {activeTab === 'vendors' && <VendorsView onSelectVendor={handleSelectVendor} />}
 
+          {activeTab === 'soar' && (
+            <SoarCenterView
+              currentUser={currentUser}
+              initialIncidentId={activeSoarIncidentId}
+              onOpenCveDetail={setSelectedCveId}
+              onJumpToAiStudio={(cveId) => {
+                setAiContext({ cveId, poc: '' });
+                setActiveTab('ai');
+              }}
+            />
+          )}
+
           {activeTab === 'alerts' && <AlertsView />}
 
           {activeTab === 'ai' && (
@@ -582,6 +684,16 @@ export default function App() {
       <VulnDetailDrawer
         cveId={selectedCveId}
         onClose={() => setSelectedCveId(null)}
+        onStartSoarIncident={async (cveId) => {
+          const res = await createSoarIncident({
+            cve_id: cveId,
+            commander: currentUser?.username || 'admin',
+            trigger_source: 'tip_vuln_drawer',
+          });
+          setSelectedCveId(null);
+          setActiveSoarIncidentId(res.incident.id);
+          setActiveTab('soar');
+        }}
         onGenerateAiRule={(cveId, poc) => {
           setSelectedCveId(null);
           setAiContext({ cveId, poc });

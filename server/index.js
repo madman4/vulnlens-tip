@@ -8,6 +8,14 @@ import { initSchema, pool, waitForDatabase } from './db.js';
 import { triggerSync } from './sync/runSync.js';
 import { dispatchToChannel, runSubscriptionDispatch } from './services/alertEngine.js';
 import { generateSecurityRule } from './services/aiRuleEngine.js';
+import {
+  analyzeHotspotWithAi,
+  ENTERPRISE_COMPONENT_GROUPS,
+  getHotEnterpriseRankings,
+  INTEL_MEDIA_FEEDS,
+  recordHotspotClick,
+  refreshHotIntelFeeds,
+} from './services/hotIntelEngine.js';
 import { extractExactCveId, fetchAndIngestLiveCve } from './services/liveCveLookup.js';
 import {
   assertSafeOutboundUrl,
@@ -218,10 +226,18 @@ app.get('/api/system/metrics', async (req, res, next) => {
   }
 });
 
-// 1. Dashboard Analytics
+// 1. Dashboard Analytics (with 120s in-memory TTL cache to avoid repeated 424k-row aggregations)
+const dashboardCache = new Map();
+const DASHBOARD_CACHE_TTL_MS = 120_000;
+
 app.get('/api/dashboard', async (req, res, next) => {
   try {
-    const cfg = await getRangeConfig(req.query.range || 'month');
+    const rangeKey = String(req.query.range || 'month');
+    const cached = dashboardCache.get(rangeKey);
+    if (cached && Date.now() - cached.ts < DASHBOARD_CACHE_TTL_MS) {
+      return res.json(cached.data);
+    }
+    const cfg = await getRangeConfig(rangeKey);
 
     const [
       totalAllRes,
@@ -466,7 +482,7 @@ app.get('/api/dashboard', async (req, res, next) => {
 
     const severityRing = buildRingBreakdown(newRingRes.rows);
 
-    res.json({
+    const payload = {
       meta: {
         range: cfg.range,
         label: cfg.label,
@@ -513,7 +529,9 @@ app.get('/api/dashboard', async (req, res, next) => {
         cweTop: cweRes.rows,
         ecosystem: ecoRes.rows,
       },
-    });
+    };
+    dashboardCache.set(rangeKey, { ts: Date.now(), data: payload });
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -1517,6 +1535,74 @@ app.get('/api/auth/audit-logs', async (req, res, next) => {
       stats: statsRes.rows[0],
       users: usersRes.rows.map(sanitizeUser),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// =========================================================================
+// 10. Hot Threat Intelligence Radar (Media Hype + Exploit Ease + 90+ Enterprise Components)
+// =========================================================================
+app.get('/api/hot-intel/rankings', async (req, res, next) => {
+  try {
+    const { category = '', component = '', days = '365', source = '' } = req.query;
+    const [rankings, articlesRes, totalArtRes] = await Promise.all([
+      getHotEnterpriseRankings({
+        category: String(category || ''),
+        component: String(component || ''),
+        days: Number(days) || 365,
+        limit: 50,
+      }),
+      pool.query(
+        source
+          ? `SELECT * FROM intel_articles WHERE source_domain = $1 ORDER BY published_at DESC LIMIT 40`
+          : `SELECT * FROM intel_articles ORDER BY published_at DESC LIMIT 40`,
+        source ? [String(source)] : []
+      ),
+      pool.query('SELECT COUNT(*)::int AS c FROM intel_articles'),
+    ]);
+
+    const p0Count = rankings.filter((r) => r.priority_tier === 'P0_IMMEDIATE').length;
+    res.json({
+      rankings,
+      articles: articlesRes.rows,
+      feeds: INTEL_MEDIA_FEEDS,
+      componentGroups: ENTERPRISE_COMPONENT_GROUPS,
+      stats: {
+        mediaSources: INTEL_MEDIA_FEEDS.length,
+        totalArticles: totalArtRes.rows[0]?.c || 0,
+        matchedHotVulns: rankings.length,
+        p0Immediate: p0Count,
+        totalComponents: ENTERPRISE_COMPONENT_GROUPS.reduce((acc, g) => acc + g.items.length, 0),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/hot-intel/refresh', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const result = await refreshHotIntelFeeds();
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/hot-intel/:cveId/click', async (req, res, next) => {
+  try {
+    const result = await recordHotspotClick(req.params.cveId);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/hot-intel/:cveId/ai-analyze', requireAdminAuth, async (req, res, next) => {
+  try {
+    const result = await analyzeHotspotWithAi(req.params.cveId);
+    res.json(result);
   } catch (err) {
     next(err);
   }

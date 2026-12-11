@@ -17,6 +17,19 @@ services:
       timeout: 5s
       retries: 15
 
+  redis:
+    image: redis:7-alpine
+    container_name: vulnlens-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - vulnlens_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
   backend:
     build:
       context: .
@@ -30,11 +43,53 @@ services:
       NODE_ENV: production
       PORT: 3001
       DATABASE_URL: postgresql://${POSTGRES_USER:-vulnhub}:${POSTGRES_PASSWORD:-vulnhub123}@postgres:5432/${POSTGRES_DB:-vulnhub}
+      SOAR_API_URL: http://soar-api:8000
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
     ports:
       - "127.0.0.1:${API_PORT:-3001}:3001"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  soar-api:
+    build:
+      context: ./soar
+      dockerfile: Dockerfile
+    container_name: vulnlens-soar-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment: &soar-env
+      SOAR_ENV: production
+      SOAR_APP_NAME: VulnLens SOAR
+      SOAR_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-vulnhub}:${POSTGRES_PASSWORD:-vulnhub123}@postgres:5432/${POSTGRES_DB:-vulnhub}
+      SOAR_REDIS_URL: redis://redis:6379/0
+      SOAR_CELERY_BROKER_URL: redis://redis:6379/1
+      SOAR_CELERY_RESULT_BACKEND: redis://redis:6379/2
+      SOAR_IM_DRY_RUN: ${SOAR_IM_DRY_RUN:-false}
+    ports:
+      - "127.0.0.1:${SOAR_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live')"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  soar-worker:
+    build:
+      context: ./soar
+      dockerfile: Dockerfile
+    container_name: vulnlens-soar-worker
+    restart: unless-stopped
+    command: ["celery", "-A", "secops_soar.workers.celery_app:celery_app", "worker", "-B", "--loglevel=INFO", "--concurrency=2"]
+    environment: *soar-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   frontend:
     build:
@@ -44,8 +99,10 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+      - soar-api
     ports:
       - "${WEB_PORT:-8080}:80"
 
 volumes:
   vulnhub_pgdata:
+  vulnlens_redis:

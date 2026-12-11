@@ -194,12 +194,36 @@ export async function runSubscriptionDispatch(subscriptionId) {
   );
 
   const dispatches = [];
+  const soarIncidents = [];
+  const soarBase = (process.env.SOAR_API_URL || 'http://soar-api:8000').replace(/\/+$/, '');
+
   for (const vuln of matchedVulns) {
     for (const ch of channels) {
       const r = await dispatchToChannel(ch, vuln, sub.id);
       dispatches.push({ cveId: vuln.cve_id, ...r });
     }
+    // Auto-trigger SOAR emergency incident for CRITICAL / HIGH KEV alerts
+    if (vuln.severity === 'CRITICAL' || vuln.is_kev === 1) {
+      try {
+        const sRes = await fetch(`${soarBase}/api/v1/incidents`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cve_id: vuln.cve_id,
+            commander: 'alert-auto',
+            trigger_source: `alert_sub:${sub.name}`,
+          }),
+          signal: AbortSignal.timeout(5000),
+        });
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          soarIncidents.push(sData.incident);
+        }
+      } catch {
+        // SOAR trigger is best-effort so alert dispatch never fails
+      }
+    }
   }
 
-  return { matchedCount: matchedVulns.length, dispatches };
+  return { matchedCount: matchedVulns.length, dispatches, soarIncidents };
 }

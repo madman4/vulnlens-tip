@@ -7,6 +7,7 @@ import {
   Package,
   ShieldAlert,
   ShieldCheck,
+  Siren,
   Sparkles,
   Star,
   Terminal,
@@ -21,16 +22,19 @@ interface VulnDetailDrawerProps {
   cveId: string | null;
   onClose: () => void;
   onGenerateAiRule?: (cveId: string, pocSnippet: string) => void;
+  onStartSoarIncident?: (cveId: string) => Promise<void> | void;
 }
 
 export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
   cveId,
   onClose,
   onGenerateAiRule,
+  onStartSoarIncident,
 }) => {
   const [detail, setDetail] = useState<VulnerabilityDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [launchingSoar, setLaunchingSoar] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -92,6 +96,23 @@ export const VulnDetailDrawer: React.FC<VulnDetailDrawerProps> = ({
             </h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {detail && onStartSoarIncident && (
+              <button
+                disabled={launchingSoar}
+                onClick={async () => {
+                  setLaunchingSoar(true);
+                  try {
+                    await onStartSoarIncident(detail.cve_id);
+                  } finally {
+                    setLaunchingSoar(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Siren className="w-3.5 h-3.5" />
+                {launchingSoar ? '立案中...' : '启动应急响应'}
+              </button>
+            )}
             {detail && onGenerateAiRule && (
               <button
                 onClick={() => {

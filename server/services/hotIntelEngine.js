@@ -1,0 +1,529 @@
+import crypto from 'node:crypto';
+import { pool } from '../db.js';
+import { assertSafeOutboundUrl } from './securityGuard.js';
+
+// 1. Official Security Media, Community & Vendor Security Blog Feeds (from user's curated source list)
+export const INTEL_MEDIA_FEEDS = [
+  { id: 'bleepingcomputer', domain: 'bleepingcomputer.com', name: 'BleepingComputer', url: 'https://www.bleepingcomputer.com/feed/', weight: 1.5 },
+  { id: 'thehackernews', domain: 'thehackernews.com', name: 'The Hacker News', url: 'https://feeds.feedburner.com/TheHackersNews', weight: 1.5 },
+  { id: 'reddit_netsec', domain: 'reddit.com/r/netsec', name: 'Reddit r/netsec', url: 'https://www.reddit.com/r/netsec/.rss', weight: 1.3 },
+  { id: 'reddit_cyber', domain: 'reddit.com/r/cybersecurity', name: 'Reddit r/cybersecurity', url: 'https://www.reddit.com/r/cybersecurity/.rss', weight: 1.2 },
+  { id: 'wiz_blog', domain: 'www.wiz.io/blog', name: 'Wiz Threat Research', url: 'https://www.wiz.io/feed/rss.xml', weight: 1.6 },
+  { id: 'google_cloud_sec', domain: 'cloud.google.com/blog', name: 'Google Cloud Security', url: 'https://cloudblog.withgoogle.com/products/identity-security/rss/', weight: 1.6 },
+  { id: 'arstechnica', domain: 'arstechnica.com', name: 'Ars Technica Security', url: 'https://feeds.arstechnica.com/arstechnica/security', weight: 1.2 },
+  { id: 'wired', domain: 'wired.com', name: 'WIRED Security', url: 'https://www.wired.com/feed/category/security/latest/rss', weight: 1.1 },
+];
+
+// 2. Curated 90+ Enterprise Common Components (eliminates obscure WordPress/long-tail plugin noise)
+export const ENTERPRISE_COMPONENT_GROUPS = [
+  {
+    category: '操作系统与基础库',
+    items: [
+      'Linux kernel', 'OpenSSH', 'OpenSSL', 'glibc', 'libcurl', 'zlib', 'libxml2',
+      'libssh', 'GnuTLS', 'Mozilla NSS', 'sudo', 'Expat', 'SQLite', 'Keepalived',
+      'Net-SNMP', 'dnsmasq', 'BIND', 'Git',
+    ],
+  },
+  {
+    category: 'Web与中间件',
+    items: [
+      'nginx', 'Apache HTTP Server', 'Apache httpd', 'OpenResty', 'IIS',
+      'Apache Tomcat', 'TongWeb', 'Oracle WebLogic', 'JBoss', 'Jetty',
+      'Spring Boot', 'Spring Framework', 'Kibana', 'Tengine', 'WebSphere', 'fastjson',
+    ],
+  },
+  {
+    category: '数据库',
+    items: [
+      'MySQL', 'MariaDB', 'Microsoft SQL Server', 'PostgreSQL', 'Dameng', 'Kingbase',
+      'Oracle Database', 'IBM Db2', 'TDengine', 'ShardingSphere', 'Canal', 'MongoDB',
+      'ClickHouse', 'TiDB', 'TiKV', 'OceanBase', 'openGauss', 'Presto',
+    ],
+  },
+  {
+    category: '大数据与消息队列',
+    items: [
+      'Apache Spark', 'Apache Flink', 'Hadoop', 'Hive', 'HBase', 'Apache Doris',
+      'StarRocks', 'Redis', 'Memcached', 'Apache Kafka', 'RocketMQ', 'RabbitMQ',
+      'ActiveMQ', 'Apache ZooKeeper', 'EMQX',
+    ],
+  },
+  {
+    category: '可观测与日志',
+    items: [
+      'OpenSearch', 'Elasticsearch', 'Logstash', 'Fluentd', 'Prometheus',
+      'Grafana', 'Zabbix', 'Jaeger', 'Loki',
+    ],
+  },
+  {
+    category: '云原生与DevOps',
+    items: [
+      'Docker', 'containerd', 'Kubernetes', 'etcd', 'Harbor', 'CoreDNS', 'Istio',
+      'GitLab', 'HAProxy', 'Envoy', 'Kong', 'Jenkins', 'Nacos',
+    ],
+  },
+  {
+    category: '开发运行时',
+    items: [
+      'OpenJDK', 'Java', 'Python', 'PHP', 'Node.js', 'Golang', '.NET',
+      '.NET Framework', 'Ruby', 'Perl',
+    ],
+  },
+];
+
+const ALL_COMPONENTS = ENTERPRISE_COMPONENT_GROUPS.flatMap((g) =>
+  g.items.map((name) => ({
+    name,
+    category: g.category,
+    // Word-boundary matcher to avoid false positives on short terms like Git/IIS/Java/PHP
+    re: new RegExp(`(?<![a-zA-Z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-zA-Z0-9])`, 'i'),
+  }))
+);
+
+const HYPE_KEYWORDS = [
+  'zero-day', '0-day', 'exploited in the wild', 'active exploitation',
+  'critical', 'RCE', 'remote code execution', 'PoC', 'unauthenticated',
+  'trending', 'ransomware', 'bypass', 'privilege escalation',
+];
+
+const CVE_GLOBAL_RE = /CVE-\d{4}-\d{4,7}/gi;
+
+export function matchEnterpriseComponents(text) {
+  if (!text) return [];
+  const matched = [];
+  for (const comp of ALL_COMPONENTS) {
+    if (comp.re.test(text)) {
+      matched.push(comp.name);
+      if (matched.length >= 6) break;
+    }
+  }
+  return matched;
+}
+
+export function matchHypeKeywords(text) {
+  if (!text) return [];
+  const lower = text.toLowerCase();
+  return HYPE_KEYWORDS.filter((kw) => lower.includes(kw.toLowerCase()));
+}
+
+function stripXmlTags(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseRssOrAtom(xml, feed) {
+  const entries = [];
+  const itemBlocks = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+  const entryBlocks = xml.match(/<entry\b[\s\S]*?<\/entry>/gi) || [];
+  const blocks = itemBlocks.length ? itemBlocks : entryBlocks;
+
+  for (const block of blocks.slice(0, 25)) {
+    const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const linkMatch =
+      block.match(/<link[^>]+href=["']([^"']+)["']/i) ||
+      block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
+    const descMatch =
+      block.match(/<description[^>]*>([\s\S]*?)<\/description>/i) ||
+      block.match(/<summary[^>]*>([\s\S]*?)<\/summary>/i) ||
+      block.match(/<content[^>]*>([\s\S]*?)<\/content>/i);
+    const dateMatch =
+      block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i) ||
+      block.match(/<updated[^>]*>([\s\S]*?)<\/updated>/i) ||
+      block.match(/<published[^>]*>([\s\S]*?)<\/published>/i);
+
+    const title = stripXmlTags(titleMatch?.[1] || '');
+    const url = stripXmlTags(linkMatch?.[1] || '');
+    const summary = stripXmlTags(descMatch?.[1] || '').slice(0, 500);
+    if (!title || !url || !url.startsWith('http')) continue;
+
+    const fullText = `${title} ${summary}`;
+    const cves = [...new Set((fullText.match(CVE_GLOBAL_RE) || []).map((c) => c.toUpperCase()))];
+    const components = matchEnterpriseComponents(fullText);
+    const keywords = matchHypeKeywords(fullText);
+
+    // Keep security-relevant articles (mentions CVE, enterprise component, or strong security keywords)
+    if (!cves.length && !components.length && keywords.length < 2) continue;
+
+    let pubDate = new Date();
+    if (dateMatch?.[1]) {
+      const parsed = new Date(stripXmlTags(dateMatch[1]));
+      if (!Number.isNaN(parsed.getTime())) pubDate = parsed;
+    }
+
+    entries.push({
+      id: `art_${crypto.createHash('sha1').update(url).digest('hex').slice(0, 16)}`,
+      source_domain: feed.domain,
+      source_name: feed.name,
+      title: title.slice(0, 320),
+      url,
+      summary,
+      published_at: pubDate.toISOString(),
+      extracted_cves: cves,
+      matched_components: components,
+      hype_keywords: keywords,
+      authority_weight: feed.weight,
+    });
+  }
+  return entries;
+}
+
+// 3. Live RSS/Atom Refresh Across All Security Media Sources
+export async function refreshHotIntelFeeds() {
+  const results = [];
+  let totalInserted = 0;
+
+  await Promise.all(
+    INTEL_MEDIA_FEEDS.map(async (feed) => {
+      const start = Date.now();
+      try {
+        const res = await fetch(feed.url, {
+          headers: {
+            'User-Agent': 'VulnLens-TIP-IntelBot/1.0 (+https://github.com/madman4/vulnlens-tip)',
+            Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9',
+          },
+          signal: AbortSignal.timeout(9000),
+        });
+        if (!res.ok) {
+          results.push({ id: feed.id, name: feed.name, ok: false, count: 0, error: `HTTP ${res.status}`, ms: Date.now() - start });
+          return;
+        }
+        const xml = await res.text();
+        const items = parseRssOrAtom(xml, feed);
+        for (const art of items) {
+          await pool.query(
+            `INSERT INTO intel_articles
+               (id, source_domain, source_name, title, url, summary, published_at, extracted_cves, matched_components, hype_keywords, authority_weight)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+             ON CONFLICT (url) DO UPDATE SET
+               extracted_cves = EXCLUDED.extracted_cves,
+               matched_components = EXCLUDED.matched_components,
+               hype_keywords = EXCLUDED.hype_keywords`,
+            [
+              art.id,
+              art.source_domain,
+              art.source_name,
+              art.title,
+              art.url,
+              art.summary,
+              art.published_at,
+              art.extracted_cves,
+              art.matched_components,
+              art.hype_keywords,
+              art.authority_weight,
+            ]
+          );
+          totalInserted += 1;
+        }
+        results.push({ id: feed.id, name: feed.name, ok: true, count: items.length, ms: Date.now() - start });
+      } catch (err) {
+        results.push({ id: feed.id, name: feed.name, ok: false, count: 0, error: err.message.slice(0, 120), ms: Date.now() - start });
+      }
+    })
+  );
+
+  return { ok: true, totalInserted, sources: results };
+}
+
+// 4. Compute Exploit Ease (0~100, higher = easier to exploit) & Hype Score (0~100)
+function computeExploitEase(vuln) {
+  let score = 0;
+  if (vuln.is_kev === 1) score += 35;
+  score += Math.min(25, Math.round((Number(vuln.epss_score) || 0) * 25));
+
+  const vec = String(vuln.cvss_v3_vector || '');
+  if (vec.includes('AV:N')) score += 10;
+  if (vec.includes('AC:L')) score += 8;
+  if (vec.includes('PR:N')) score += 7;
+  if (!vec && vuln.is_remotely_exploitable === 1) score += 12;
+
+  if (vuln.exploit_maturity === 'Weaponized / Nuclei' || vuln.exploit_maturity === 'Exploited in the Wild') {
+    score += 15;
+  } else if (vuln.has_public_exploit === 1) {
+    score += 10;
+  }
+  return Math.min(100, Math.round(score));
+}
+
+function getExploitDifficultyLabel(easeScore) {
+  if (easeScore >= 75) return { label: '极易利用 (一键武器化)', color: 'rose' };
+  if (easeScore >= 55) return { label: '低难度 (公开PoC/远程)', color: 'orange' };
+  if (easeScore >= 35) return { label: '中等难度', color: 'amber' };
+  return { label: '利用门槛较高', color: 'slate' };
+}
+
+// SQL regex for our 90+ Enterprise Common Components (fast filter in PG)
+const ENTERPRISE_SQL_REGEX =
+  '(linux kernel|openssh|openssl|glibc|libcurl|zlib|libxml2|libssh|gnutls|mozilla nss|\\bsudo\\b|expat|sqlite|keepalived|net-snmp|dnsmasq|\\bbind\\b|\\bnginx\\b|apache http|apache httpd|openresty|tomcat|tongweb|weblogic|jboss|jetty|spring boot|spring framework|kibana|tengine|websphere|fastjson|mysql|mariadb|sql server|postgresql|dameng|kingbase|oracle database|db2|tdengine|shardingsphere|mongodb|clickhouse|tidb|tikv|oceanbase|opengauss|presto|apache spark|apache flink|hadoop|\\bhive\\b|hbase|doris|starrocks|redis|memcached|kafka|rocketmq|rabbitmq|activemq|zookeeper|emqx|opensearch|elasticsearch|logstash|fluentd|prometheus|grafana|zabbix|jaeger|\\bloki\\b|docker|containerd|kubernetes|\\betcd\\b|harbor|coredns|istio|gitlab|haproxy|envoy|\\bkong\\b|jenkins|nacos|openjdk|node\\.js|golang|\\.net framework)';
+
+const hotRankCache = new Map();
+const HOT_RANK_CACHE_TTL_MS = 120_000;
+
+export function clearHotRankCache() {
+  hotRankCache.clear();
+}
+
+export async function getHotEnterpriseRankings({ category = '', component = '', days = 365, limit = 40 } = {}) {
+  const cacheKey = `${category}|${component}|${days}|${limit}`;
+  const cached = hotRankCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < HOT_RANK_CACHE_TTL_MS) {
+    return cached.data;
+  }
+  // 1. Aggregate media mentions per CVE from intel_articles
+  const { rows: artRows } = await pool.query(`
+    SELECT cve, COUNT(*)::int AS mentions,
+           SUM(authority_weight)::float AS weight_sum,
+           ARRAY_AGG(DISTINCT source_name) AS media_sources,
+           MAX(published_at) AS latest_media_at
+    FROM intel_articles, UNNEST(extracted_cves) AS cve
+    GROUP BY cve
+  `);
+  const mediaByCve = new Map();
+  for (const r of artRows) {
+    mediaByCve.set(r.cve, r);
+  }
+
+  // 2. Load existing click counts & AI verdicts from intel_hotspots
+  const { rows: hsRows } = await pool.query('SELECT * FROM intel_hotspots');
+  const hsByCve = new Map(hsRows.map((r) => [r.cve_id, r]));
+
+  // 3. Query high/critical CVEs matching 90+ enterprise components OR directly mentioned in recent security media
+  const mediaCves = [...mediaByCve.keys()];
+  const { rows: vulnRows } = await pool.query(
+    `WITH candidates AS (
+       SELECT v.cve_id, v.avd_id, v.title, v.description, v.severity, v.cvss_v3_score, v.cvss_v3_vector,
+              v.epss_score, v.is_kev, v.has_public_exploit, v.is_remotely_exploitable, v.exploit_maturity,
+              v.poc_count, v.vendor, v.product, v.ecosystem, v.published_date
+       FROM vulnerabilities v
+       WHERE (
+         v.cve_id = ANY($1::text[])
+         OR (
+           v.severity IN ('CRITICAL', 'HIGH')
+           AND v.published_date >= (CURRENT_DATE - ($2::int || ' days')::interval)::date::text
+           AND (
+             v.title ~* $3
+             OR v.product ~* $3
+             OR v.vendor ~* $3
+           )
+         )
+       )
+       ORDER BY v.is_kev DESC, v.has_public_exploit DESC, v.epss_score DESC, v.cvss_v3_score DESC NULLS LAST
+       LIMIT 220
+     )
+     SELECT c.*, COALESCE(p.max_stars, 0)::int AS github_stars
+     FROM candidates c
+     LEFT JOIN LATERAL (
+       SELECT MAX(stars) AS max_stars FROM poc_evidences pe WHERE pe.cve_id = c.cve_id
+     ) p ON true`,
+    [mediaCves, Math.max(30, Number(days) || 365), ENTERPRISE_SQL_REGEX]
+  );
+
+  // Build category map for filtering
+  const compToCat = new Map();
+  for (const g of ENTERPRISE_COMPONENT_GROUPS) {
+    for (const item of g.items) compToCat.set(item.toLowerCase(), g.category);
+  }
+
+  const ranked = [];
+  for (const v of vulnRows) {
+    const textBlob = `${v.vendor || ''} ${v.product || ''} ${v.title || ''}`;
+    const matchedComps = matchEnterpriseComponents(textBlob);
+    const media = mediaByCve.get(v.cve_id);
+    const hs = hsByCve.get(v.cve_id);
+
+    // Filter out non-enterprise noise unless explicitly trending in security media
+    if (!matchedComps.length && !media) continue;
+
+    if (component && !matchedComps.some((c) => c.toLowerCase() === component.toLowerCase())) continue;
+    if (category && !matchedComps.some((c) => compToCat.get(c.toLowerCase()) === category)) continue;
+
+    const exploitEase = computeExploitEase(v);
+    const clicks = hs?.click_count || 0;
+    const mediaMentions = media?.mentions || 0;
+    const mediaWeight = media?.weight_sum || 0;
+    const stars = v.github_stars || 0;
+
+    // Hype Score (0~100): Media coverage + GitHub PoC stars + In-platform clicks + KEV/Trending signal
+    const hypeRaw =
+      Math.min(45, mediaWeight * 16) +
+      Math.min(25, stars > 0 ? Math.round(Math.log10(stars + 1) * 10) : v.poc_count > 0 ? 8 : 0) +
+      Math.min(15, clicks * 3) +
+      (v.is_kev === 1 ? 15 : 0);
+    const hypeScore = Math.min(100, Math.round(hypeRaw));
+
+    const staticRisk = Math.min(
+      100,
+      Math.round((Number(v.cvss_v3_score) || (v.severity === 'CRITICAL' ? 9.2 : 7.8)) * 10)
+    );
+    const enterpriseBonus = matchedComps.length > 0 ? 100 : 50;
+
+    // Composite Emergency Score: Exploit Ease (40%) + Hype (30%) + Static Severity (15%) + Enterprise Core (15%)
+    const emergencyScore = Math.min(
+      100,
+      Math.round(exploitEase * 0.4 + hypeScore * 0.3 + staticRisk * 0.15 + enterpriseBonus * 0.15)
+    );
+
+    const priorityTier =
+      emergencyScore >= 75 || (v.is_kev === 1 && matchedComps.length > 0)
+        ? 'P0_IMMEDIATE'
+        : emergencyScore >= 58
+        ? 'P1_WATCH'
+        : 'P2_BASELINE';
+
+    ranked.push({
+      cve_id: v.cve_id,
+      avd_id: v.avd_id,
+      title: v.title,
+      severity: v.severity,
+      cvss_v3_score: v.cvss_v3_score,
+      epss_score: v.epss_score,
+      is_kev: v.is_kev,
+      has_public_exploit: v.has_public_exploit,
+      exploit_maturity: v.exploit_maturity,
+      poc_count: v.poc_count,
+      github_stars: stars,
+      vendor: v.vendor,
+      product: v.product,
+      published_date: v.published_date,
+      matched_components: matchedComps,
+      media_mentions: mediaMentions,
+      media_sources: media?.media_sources || [],
+      click_count: clicks,
+      hype_score: hypeScore,
+      exploit_ease_score: exploitEase,
+      exploit_difficulty: getExploitDifficultyLabel(exploitEase),
+      emergency_score: emergencyScore,
+      priority_tier: priorityTier,
+      ai_verdict: hs?.ai_verdict || null,
+      ai_exploit_difficulty: hs?.ai_exploit_difficulty || null,
+      ai_summary: hs?.ai_summary || null,
+      ai_analyzed_at: hs?.ai_analyzed_at || null,
+    });
+  }
+
+  ranked.sort((a, b) => b.emergency_score - a.emergency_score || b.hype_score - a.hype_score);
+  const sliced = ranked.slice(0, limit);
+  hotRankCache.set(cacheKey, { ts: Date.now(), data: sliced });
+  return sliced;
+}
+
+export async function recordHotspotClick(cveId) {
+  const clean = String(cveId || '').trim().toUpperCase();
+  if (!clean) return { ok: false };
+  const { rows } = await pool.query(
+    `INSERT INTO intel_hotspots (cve_id, click_count, updated_at)
+     VALUES ($1, 1, NOW())
+     ON CONFLICT (cve_id) DO UPDATE SET click_count = intel_hotspots.click_count + 1, updated_at = NOW()
+     RETURNING click_count`,
+    [clean]
+  );
+  clearHotRankCache();
+  return { ok: true, cve_id: clean, click_count: rows[0]?.click_count || 1 };
+}
+
+// 5. AI-Powered Hype, Exploit Difficulty & Emergency Triage Analysis
+export async function analyzeHotspotWithAi(cveId) {
+  const clean = String(cveId || '').trim().toUpperCase();
+  const { rows: vRows } = await pool.query('SELECT * FROM vulnerabilities WHERE cve_id = $1 LIMIT 1', [clean]);
+  if (!vRows.length) throw new Error(`未找到漏洞 ${clean}`);
+  const v = vRows[0];
+
+  const { rows: artRows } = await pool.query(
+    `SELECT source_name, title FROM intel_articles WHERE $1 = ANY(extracted_cves) ORDER BY published_at DESC LIMIT 5`,
+    [clean]
+  );
+  const matchedComps = matchEnterpriseComponents(`${v.vendor || ''} ${v.product || ''} ${v.title || ''}`);
+  const ease = computeExploitEase(v);
+
+  // Pick enabled AI channel with API key (or Ollama)
+  const { rows: chRows } = await pool.query(
+    `SELECT * FROM ai_channels WHERE enabled = TRUE AND (NULLIF(api_key, '') IS NOT NULL OR provider = 'ollama')
+     ORDER BY is_default DESC, created_at ASC LIMIT 1`
+  );
+  const channel = chRows[0];
+
+  let aiVerdict = ease >= 70 || v.is_kev === 1 ? '建议立即启动SOAR应急' : '建议优先排查影响面';
+  let aiDifficulty = getExploitDifficultyLabel(ease).label;
+  let aiSummary = '';
+  let mode = 'heuristic_engine';
+
+  if (channel) {
+    try {
+      await assertSafeOutboundUrl(channel.base_url, { allowOllamaLocal: channel.provider === 'ollama' });
+      const endpoint = `${channel.base_url.replace(/\/+$/, '')}/chat/completions`;
+      const headers = { 'Content-Type': 'application/json' };
+      if (channel.api_key) headers.Authorization = `Bearer ${channel.api_key}`;
+
+      const prompt = `你是企业安全应急响应专家。请基于以下静态CVE数据与全网舆情信号，评估该漏洞的炒作热度、利用难度，以及企业是否需要立即启动应急响应。请严格返回JSON（不要Markdown代码块），字段为：
+{"verdict":"建议立即启动SOAR应急 | 建议重点跟踪排查 | 纳入常规修复基线","exploit_difficulty":"极易利用 | 低难度 | 中等难度 | 较难利用","summary":"80字以内的中文研判结论，说明利用前提、受影响企业组件与应急动作"}
+
+漏洞信息：
+- CVE: ${v.cve_id}
+- 标题: ${v.title}
+- 严重等级: ${v.severity} / CVSS V3: ${v.cvss_v3_score ?? '未知'} / 向量: ${v.cvss_v3_vector || '未知'}
+- EPSS利用概率: ${((v.epss_score || 0) * 100).toFixed(1)}% / CISA KEV在野: ${v.is_kev === 1 ? '是' : '否'} / 公开PoC数: ${v.poc_count}
+- 命中企业通用组件: ${matchedComps.join(', ') || v.product || '未知'}
+- 近期安全媒体提及(${artRows.length}篇): ${artRows.map((a) => `[${a.source_name}] ${a.title}`).join('; ') || '暂无'}`;
+
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: channel.model_name,
+          temperature: 0.2,
+          max_tokens: 300,
+          messages: [{ role: 'user', content: prompt }],
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const raw = data?.choices?.[0]?.message?.content?.trim() || '';
+        const jsonMatch = raw.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (parsed.verdict) aiVerdict = String(parsed.verdict).slice(0, 60);
+          if (parsed.exploit_difficulty) aiDifficulty = String(parsed.exploit_difficulty).slice(0, 40);
+          if (parsed.summary) aiSummary = String(parsed.summary).slice(0, 320);
+          mode = `live_ai:${channel.model_name}`;
+        }
+      }
+    } catch {
+      // fallback to deterministic rule-based summary below
+    }
+  }
+
+  if (!aiSummary) {
+    aiSummary = `命中企业通用组件[${matchedComps.join('/') || v.product || '通用组件'}]，CVSS ${v.cvss_v3_score ?? '-'}，EPSS ${((v.epss_score || 0) * 100).toFixed(1)}%${v.is_kev === 1 ? '且已确认CISA KEV在野利用' : ''}${v.has_public_exploit === 1 ? '并存在公开PoC' : ''}，利用难度评分 ${ease}/100，${aiVerdict}。`;
+  }
+
+  await pool.query(
+    `INSERT INTO intel_hotspots (cve_id, matched_components, exploit_ease_score, ai_verdict, ai_exploit_difficulty, ai_summary, ai_analyzed_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+     ON CONFLICT (cve_id) DO UPDATE SET
+       matched_components = EXCLUDED.matched_components,
+       exploit_ease_score = EXCLUDED.exploit_ease_score,
+       ai_verdict = EXCLUDED.ai_verdict,
+       ai_exploit_difficulty = EXCLUDED.ai_exploit_difficulty,
+       ai_summary = EXCLUDED.ai_summary,
+       ai_analyzed_at = NOW(),
+       updated_at = NOW()`,
+    [clean, matchedComps, ease, aiVerdict, aiDifficulty, aiSummary]
+  );
+
+  return {
+    ok: true,
+    cve_id: clean,
+    mode,
+    ai_verdict: aiVerdict,
+    ai_exploit_difficulty: aiDifficulty,
+    ai_summary: aiSummary,
+  };
+}

@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>漏洞应急协同平台</title>
+<style>
+:root{font:16px Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:#24364b;background:#f3f7fb;--blue:#2878e5;--green:#1e9b72;--red:#dc4c58;--amber:#e9922f;--line:#dde7f0;--muted:#708398}*{box-sizing:border-box}body{margin:0;min-width:1180px}.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}.side{position:fixed;inset:0 auto 0 0;width:248px;background:#fff;border-right:1px solid var(--line);padding:22px 14px;box-shadow:2px 0 15px #31506d10}.brand{font-weight:800;font-size:1.02rem;padding:4px 10px 16px;line-height:1.45}.brand i{font-style:normal;color:white;background:linear-gradient(145deg,#2f80ed,#20ad94);padding:8px 11px;border-radius:9px;margin-right:9px}.brand em{display:block;margin:7px 0 0 43px;color:#2878e5;font-style:normal;font-size:.69rem}.brand small{display:block;margin:2px 0 0 43px;color:var(--muted);font-weight:500;font-size:.66rem;line-height:1.45}.nav{display:grid;gap:5px}.nav button{border:0;background:none;text-align:left;padding:11px 12px;border-radius:8px;color:#60758b;font-size:.89rem;cursor:pointer}.nav button:hover,.nav button.active{background:#eaf3ff;color:#1f69c8}.system{position:absolute;bottom:22px;left:23px;color:var(--muted);font-size:.78rem;line-height:1.7}.main{grid-column:2}.top{height:68px;padding:0 25px;display:flex;align-items:center;justify-content:space-between;background:#fbfdff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}.top h1{font-size:1.05rem;margin:0}.top-right{display:flex;gap:18px;color:var(--muted);font-size:.82rem}.content{padding:24px;max-width:1540px;margin:auto}.view{display:none}.view.active{display:block}.head{display:flex;justify-content:space-between;align-items:end;margin-bottom:16px}.head h2{font-size:1.4rem;margin:0 0 5px}.head p{margin:0;color:var(--muted);font-size:.86rem}.actions{display:flex;gap:8px;align-items:center}.btn{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:9px 14px;font-size:.84rem;cursor:pointer}.btn.secondary{background:#f5f8fb;color:#365773;border:1px solid #cfdae5}.btn:disabled{opacity:.45;cursor:not-allowed}.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 5px 18px #45627c10}.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:11px}.kpi label{display:block;color:var(--muted);font-size:.76rem;height:32px}.kpi b{font-size:1.65rem}.grid2{display:grid;grid-template-columns:1.35fr .65fr;gap:15px;margin-top:15px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:15px}.title{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.title h3{font-size:.98rem;margin:0}.pill{display:inline-block;font-size:.72rem;padding:4px 8px;border-radius:20px;background:#eaf3ff;color:#286cc1}.pill.green{background:#e6f7f0;color:#16845e}.pill.red{background:#fff0f1;color:#c63d49}.pill.amber{background:#fff6e9;color:#b46a17}.table{width:100%;border-collapse:collapse;font-size:.81rem}.table th{text-align:left;padding:9px 8px;color:#708398;background:#f8fafc;border-bottom:1px solid var(--line);font-weight:600}.table td{padding:11px 8px;border-bottom:1px solid #e8eef4}.table tr[data-task]{cursor:pointer}.table tr[data-task]:hover,.table tr.selected{background:#edf6ff}.toolbar{display:flex;gap:9px;margin-bottom:13px}.input,.select{border:1px solid #ccd9e5;border-radius:8px;padding:9px 11px;background:#fff;color:#36506a;font:inherit;font-size:.82rem}.input{min-width:260px}.progress{height:7px;background:#e6edf4;border-radius:8px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,#2e80ed,#22b294)}.task-layout{display:grid;grid-template-columns:minmax(670px,1.35fr) minmax(390px,.65fr);gap:15px}.timeline-card{min-height:760px}.timeline{height:425px;overflow:auto}.war-room{margin:12px 0 15px;padding:12px;background:#f7faff;border:1px solid #dbe8f4;border-radius:10px}.war-room-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.war-room-head b{font-size:.83rem}.member{display:grid;grid-template-columns:32px 1fr auto;gap:9px;align-items:center;padding:8px 0;border-top:1px solid #e5edf5}.avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#dfedff;color:#226ac2;font-size:.75rem;font-weight:700}.member strong{display:block;font-size:.78rem}.member small{color:var(--muted);font-size:.68rem}.ding{border:1px solid #bcd6fa;background:#fff;color:#2171d2;border-radius:6px;padding:5px 8px;cursor:pointer;font-size:.7rem}.map{position:relative;height:390px;border-radius:12px;overflow:hidden;background:linear-gradient(150deg,#eff7ff,#f8fbfe);border:1px solid #dbe7f1}.map:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#5e8fb30d 1px,transparent 1px),linear-gradient(90deg,#5e8fb30d 1px,transparent 1px);background-size:30px 30px}.region{position:absolute;border-radius:18px;background:#fff;border:1px solid #d5e2ed;padding:12px;box-shadow:0 7px 18px #42668418;min-width:130px}.region b{display:block;font-size:.82rem}.region small{color:var(--muted)}.region.hot{border-color:#f2a7ad;background:#fff8f8}.region.warn{border-color:#f3cc8e;background:#fffcf5}.pulse{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-right:6px}.pulse.red{background:var(--red);box-shadow:0 0 0 6px #dc4c581c}.riskbar{display:grid;grid-template-columns:120px 1fr 45px;gap:9px;align-items:center;margin:12px 0;font-size:.78rem}.riskbar i{height:8px;border-radius:8px;background:linear-gradient(90deg,#54b99a,#f2a53b,#df5360)}.event{position:relative;margin-left:6px;padding:0 0 18px 21px;border-left:1px solid #ccd9e5}.event:before{content:"";position:absolute;left:-5px;top:3px;width:9px;height:9px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 4px #eaf3ff}.event time{display:block;color:#7d90a3;font-size:.7rem}.event b{font-size:.81rem}.event p{font-size:.76rem;color:#708398;margin:3px 0}.steps{display:flex;gap:7px;flex-wrap:wrap}.steps span{padding:7px 9px;border-radius:7px;background:#eef3f7;color:#687c90;font-size:.76rem}.steps span.done{background:#e6f7f0;color:#16845e}.asset-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}.asset-cards div{background:#f5f8fb;border-radius:9px;padding:12px;color:var(--muted);font-size:.74rem}.asset-cards b{display:block;color:#263e56;font-size:1.25rem}.source{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid #e6edf3}.source strong{font-size:.85rem}.source small{display:block;color:var(--muted)}.channel{padding:14px;border:1px solid var(--line);border-radius:10px}.channel h3{font-size:.92rem;margin:0 0 8px}.channel p{font-size:.78rem;color:var(--muted);line-height:1.6}.channel-meta{display:flex;justify-content:space-between}.drawer{display:none;position:fixed;inset:0;background:#29435d45;z-index:30}.drawer.open{display:block}.drawer-panel{position:absolute;right:0;top:0;bottom:0;width:560px;background:#fff;padding:27px;box-shadow:-15px 0 45px #314d6830;overflow:auto}.close{float:right;border:0;background:none;font-size:1.7rem;color:#73869a;cursor:pointer}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.detail-grid div{background:#f5f8fb;border-radius:8px;padding:12px}.detail-grid label{display:block;color:var(--muted);font-size:.73rem;margin-bottom:4px}.toast{position:fixed;right:22px;bottom:22px;background:#e6f7f0;color:#157955;border:1px solid #b9e5d4;padding:11px 16px;border-radius:8px;opacity:0;transition:.2s;z-index:40}.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+<div class="brand">
+<div class="brand-main"><i>应</i><div class="brand-copy"><strong>漏洞应急协同平台</strong><small>SecOps-SOAR · 漏洞应急运营</small></div></div>
+</div>
+<nav class="nav">
+<button class="active" data-page="dashboard">⌂　综合态势</button>
+<button data-page="tasks">▣　应急任务中心</button>
+<button data-page="intel">◉　漏洞情报监控</button>
+<button data-page="panorama">◎　安全漏洞疫情</button>
+<button data-page="edr">◇　主机安全-EDR</button>
+<button data-page="rules">⌁　产品规则运营和发布</button>
+<button data-page="collab">◫　多端协同播报</button>
+</nav>
+<div class="system">
+<b style="color:#1e9b72">● 系统运行正常</b>
+<br>情报源 8 · EDR 在线 98.7%</div>
+</aside>
+<main class="main">
+<header class="top">
+<h1 id="pageTitle">综合态势</h1>
+<div class="top-right">
+<span>2026-11-20 11:08</span>
+<span>SecOps-SOAR</span>
+<span style="color:#dc4c58">P0 事件 5</span>
+</div>
+</header>
+<div class="content">
+<section class="view active" id="page-dashboard">
+<div class="head">
+<div>
+<h2>综合态势</h2>
+<p>漏洞情报、应急事件、资产影响和防护进度全局视图</p>
+</div>
+<button class="btn" onclick="notify('态势数据已刷新')">刷新数据</button>
+</div>
+<div class="kpis" id="kpis">
+</div>
+<div class="grid2">
+<div class="card">
+<div class="title">
+<h3>重点应急任务</h3>
+<button class="btn secondary" onclick="go('tasks')">进入任务中心</button>
+</div>
+<table class="table">
+<tbody id="dashTasks">
+</tbody>
+</table>
+</div>
+<div class="card">
+<div class="title">
+<h3>自动化运行概况</h3>
+<span class="pill green">正常</span>
+</div>
+<div class="source">
+<div>
+<strong>情报自动研判</strong>
+<small>最近运行 1 分钟前</small>
+</div>
+<b>98.6%</b>
+</div>
+<div class="source">
+<div>
+<strong>资产自动排查</strong>
+<small>320 台主机已扫描</small>
+</div>
+<b>96.2%</b>
+</div>
+<div class="source">
+<div>
+<strong>多端自动播报</strong>
+<small>钉钉 / 飞书 / 企微</small>
+</div>
+<b>100%</b>
+</div>
+</div>
+</div>
+</section>
+<section class="view" id="page-tasks">
+<div class="head">
+<div>
+<h2>应急任务中心</h2>
+<p>选择高危漏洞任务，查看实时进展并启动预设应急流程</p>
+</div>
+<div class="actions">
+<button class="btn" id="startAlarm" disabled>请先选择任务</button>
+<button class="btn secondary" id="remind" disabled>一键催办</button>
+</div>
+</div>
+<div class="period-bar"><div><b>应急运营指标</b><small>按不同统计周期观察响应效率</small></div><div class="period-switch"><button onclick="switchMetricPeriod('week',this)">周</button><button onclick="switchMetricPeriod('month',this)">月</button><button onclick="switchMetricPeriod('quarter',this)">季度</button><button class="active" onclick="switchMetricPeriod('year',this)">年</button></div></div>
+<div class="asset-cards" id="taskStats"><div>本年度高危漏洞<b>1,286</b></div><div>启动应急<b>177</b></div><div>已完成应急<b>164</b></div><div>进行中<b>13</b></div><div>受影响资产<b>417</b></div></div>
+<div class="metric-strip" id="responseMetrics"><div><label>MTTD · 平均发现时间</label><b>4.2 分钟</b><small>目标 ≤ 5 分钟</small></div><div><label>MTTA · 平均响应时间</label><b>7.8 分钟</b><small>目标 ≤ 10 分钟</small></div><div><label>MTTC · 平均控制时间</label><b>43 分钟</b><small>目标 ≤ 60 分钟</small></div><div><label>MTTR · 平均修复时间</label><b>6.4 小时</b><small>目标 ≤ 8 小时</small></div><div><label>应急 SLA 达成率</label><b>92.7%</b><small>年度目标 ≥ 90%</small></div></div>
+<div class="task-layout">
+<div class="card">
+<div class="toolbar">
+<input class="input" id="taskSearch" placeholder="搜索 CVE、漏洞名称或责任团队">
+<select class="select">
+<option>全部优先级</option>
+<option>P0</option>
+<option>P1</option>
+</select>
+<select class="select">
+<option>全部状态</option>
+<option>排查中</option>
+<option>修复中</option>
+<option>复测中</option>
+</select>
+</div>
+<table class="table">
+<thead>
+<tr>
+<th>任务</th>
+<th>影响范围</th>
+<th>责任团队</th>
+<th>受影响资产</th>
+<th>产品策略状态</th>
+<th>进度</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody id="taskRows">
+<tr data-task="0"><td><b>P0 · NGINX HTTP/2 堆越界写</b><br><small>CVE-2026-123007</small></td><td>互联网入口</td><td>基础架构安全组</td><td><b>86</b> 台<br><small>NGINX/暴露入口</small></td><td><span class="pill green">WAF 补丁已发布</span></td><td><div class="progress"><i style="width:35%"></i></div><small>35%</small></td><td><span class="pill red">紧急资产排查</span></td></tr>
+<tr data-task="1"><td><b>P0 · NGINX 反向代理 UAF</b><br><small>CVE-2026-123633</small></td><td>API 网关</td><td>网络与云安全组</td><td><b>67</b> 台<br><small>代理/负载均衡</small></td><td><span class="pill amber">缓解策略灰度中</span></td><td><div class="progress"><i style="width:42%"></i></div><small>42%</small></td><td><span class="pill amber">缓解与升级中</span></td></tr>
+<tr data-task="2"><td><b>P1 · Oracle Java 接管漏洞</b><br><small>CVE-2026-60370</small></td><td>Java 中间件</td><td>中间件安全组</td><td><b>54</b> 台<br><small>Java主机/容器镜像</small></td><td><span class="pill green">检测规则已发布</span></td><td><div class="progress"><i style="width:53%"></i></div><small>53%</small></td><td><span class="pill">版本核查中</span></td></tr>
+</tbody>
+</table>
+</div>
+<aside class="card timeline-card">
+<div class="title">
+<h3 id="timelineTitle">请选择任务查看进展</h3>
+<span class="pill green">实时更新</span>
+</div>
+<div class="command-team" id="commandTeam"><div class="command-team-head"><div><b>应急指挥组</b><small>选择任务后加载值班人员</small></div><button class="meeting-btn" disabled>一键拉会</button></div></div>
+<div class="war-room" id="warRoom">
+<div class="war-room-head">
+<b>应急沟通群</b>
+<span class="pill">选择任务后加载</span>
+</div>
+<small style="color:var(--muted)">展示作战群、部门与关键联系人</small>
+</div>
+<div class="timeline" id="timeline">
+<p style="color:var(--muted)">选择左侧任务后，此处展示该任务的流程节点与实时事件。</p>
+</div>
+</aside>
+</div>
+</section>
+<section class="view" id="page-intel">
+<div class="head">
+<div>
+<h2>漏洞情报监控</h2>
+<p>统一接入、去重、研判和追踪多源漏洞情报</p>
+</div>
+<button class="btn" onclick="notify('已触发全部情报源同步')">立即同步</button>
+</div>
+<div class="grid2">
+<div class="card">
+<div class="toolbar">
+<input class="input" placeholder="搜索 CVE 或组件">
+<select class="select">
+<option>全部等级</option>
+<option>Critical</option>
+<option>High</option>
+</select>
+<select class="select">
+<option>全部来源</option>
+<option>CNVD</option>
+<option>NVD</option>
+<option>厂商通告</option>
+</select>
+</div>
+<table class="table">
+<thead>
+<tr>
+<th>等级</th>
+<th>漏洞情报</th>
+<th>来源/时间</th>
+<th>置信度</th>
+<th>资产命中</th>
+<th>研判状态</th>
+</tr>
+</thead>
+<tbody id="intelRows">
+<tr><td><b style="color:var(--red)">CRITICAL</b></td><td><b>NGINX HTTP/2 流控整数溢出与堆越界写</b><br><small>CVE-2026-123007</small></td><td>厂商通告 / NVD<br><small>11-18 10:01</small></td><td>98%</td><td><b>86</b> 台</td><td><span class="pill red">应急处置中</span></td></tr>
+<tr><td><b style="color:var(--red)">CRITICAL</b></td><td><b>NGINX HTTP/2 反向代理 Use-After-Free</b><br><small>CVE-2026-123633</small></td><td>威胁情报<br><small>11-18 09:47</small></td><td>97%</td><td><b>67</b> 台</td><td><span class="pill red">缓解升级中</span></td></tr>
+<tr><td><b style="color:var(--red)">CRITICAL</b></td><td><b>Oracle Platform Security for Java 接管漏洞</b><br><small>CVE-2026-60370</small></td><td>Oracle CPU / NVD<br><small>07-22 08:30</small></td><td>95%</td><td><b>54</b> 台</td><td><span class="pill">版本核查中</span></td></tr>
+<tr><td><b style="color:var(--amber)">HIGH</b></td><td><b>Linux 内核变量未初始化漏洞</b><br><small>CVE-2026-46300</small></td><td>CISA KEV<br><small>10-28 11:20</small></td><td>99%</td><td><b>38</b> 台</td><td><span class="pill green">修复复测中</span></td></tr>
+</tbody>
+</table>
+</div>
+<div class="card">
+<div class="title">
+<h3>情报源状态</h3>
+<span class="pill green">8/8 在线</span>
+</div>
+<div id="sources">
+<div class="source"><div><strong>NVD / CVE</strong><small>最近同步 1 分钟前</small></div><span class="pill green">正常</span></div>
+<div class="source"><div><strong>CISA KEV</strong><small>最近同步 2 分钟前</small></div><span class="pill green">正常</span></div>
+<div class="source"><div><strong>厂商安全公告</strong><small>最近同步 3 分钟前</small></div><span class="pill green">正常</span></div>
+</div>
+<h3 style="font-size:.9rem;margin-top:20px">自动研判流程</h3>
+<div class="steps">
+<span class="done">采集</span>
+<span class="done">去重</span>
+<span class="done">LLM 提取</span>
+<span class="done">资产碰撞</span>
+<span>人工复核</span>
+</div>
+</div>
+</div>
+</section>
+<section class="view" id="page-edr">
+<div class="head">
+<div>
+<h2>主机安全-EDR</h2>
+<p>资产在线状态、组件指纹、漏洞影响和主机防护统一管理</p>
+</div>
+<div class="actions">
+<button class="btn" onclick="notify('全网 EDR 排查任务已启动')">发起全网排查</button>
+<button class="btn secondary">导出资产</button>
+</div>
+</div>
+<div class="asset-cards" id="assetStats">
+<div>已排查<b>12,680</b></div><div>受影响<b>417</b></div><div>已防护<b>324</b></div><div>已修复<b>286</b></div><div>Agent 离线<b>163</b></div>
+</div>
+<div class="card">
+<div class="toolbar">
+<input class="input" placeholder="搜索主机名、IP 或组件">
+<select class="select">
+<option>全部业务线</option>
+<option>订单业务线</option>
+<option>支付业务线</option>
+</select>
+<select class="select">
+<option>全部影响状态</option>
+<option>受影响</option>
+<option>待确认</option>
+</select>
+</div>
+<table class="table">
+<thead>
+<tr>
+<th>主机/IP</th>
+<th>业务线</th>
+<th>组件指纹</th>
+<th>影响判断</th>
+<th>Agent</th>
+<th>防护状态</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody id="assetRows">
+<tr><td><b>edge-nginx-prod-021</b><br><small>10.21.8.31</small></td><td>互联网接入区</td><td>nginx 1.26.2</td><td>严重 · CVE-2026-123007</td><td><span class="pill green">在线</span></td><td>WAF 虚拟补丁已生效</td><td><button class="btn secondary">详情</button></td></tr>
+<tr><td><b>order-java-prod-013</b><br><small>10.35.2.19</small></td><td>订单业务线</td><td>Oracle JDK 17.0.11</td><td>高危 · CVE-2026-60370</td><td><span class="pill green">在线</span></td><td>检测规则已下发</td><td><button class="btn secondary">详情</button></td></tr>
+<tr><td><b>pay-core-prod-008</b><br><small>10.18.9.28</small></td><td>支付业务线</td><td>Linux kernel 6.1.82</td><td>严重 · CVE-2026-46300</td><td><span class="pill green">在线</span></td><td>内核升级待重启</td><td><button class="btn secondary">详情</button></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="view" id="page-panorama">
+<div class="head">
+<div>
+<h2>安全漏洞疫情</h2>
+<p>从业务域、网络区域、主机类型和漏洞传播面鸟瞰全量资产风险</p>
+</div>
+<div class="actions">
+<select class="select">
+<option>全局资产视图</option>
+<option>生产环境</option>
+<option>互联网暴露面</option>
+</select>
+<button class="btn" onclick="notify('全景风险数据已刷新')">刷新全景</button>
+</div>
+</div>
+<div class="asset-cards">
+<div>主机资产<b>12,680</b>
+</div>
+<div>互联网暴露<b>286</b>
+</div>
+<div>存在高危漏洞<b style="color:var(--red)">417</b>
+</div>
+<div>待处置漏洞<b style="color:var(--amber)">93</b>
+</div>
+<div>今日风险收敛<b style="color:var(--green)">68</b>
+</div>
+</div>
+<div class="grid2">
+<div class="card">
+<div class="title">
+<h3>全网风险疫情图</h3>
+<span class="pill red">5 个热点区域</span>
+</div>
+<div class="epidemic-map">
+<div class="map-toolbar"><span><i class="legend-dot critical"></i>严重风险</span><span><i class="legend-dot high"></i>高风险</span><span><i class="legend-dot safe"></i>安全/已收敛</span><b>风险节点越大，受影响资产越多</b></div>
+<svg class="topology" viewBox="0 0 820 420" role="img" aria-label="全网漏洞风险拓扑疫情图">
+<defs><linearGradient id="coreGradient" x1="0" x2="1"><stop stop-color="#2f80ed"/><stop offset="1" stop-color="#25a989"/></linearGradient><filter id="shadow"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#345a78" flood-opacity=".16"/></filter></defs>
+<g class="links"><path d="M410 210 L146 100"/><path d="M410 210 L384 78"/><path d="M410 210 L674 112"/><path d="M410 210 L181 325"/><path d="M410 210 L619 326"/><path d="M146 100 Q265 53 384 78"/><path d="M619 326 Q400 384 181 325"/></g>
+<g class="flow"><circle r="4"><animateMotion dur="3s" repeatCount="indefinite" path="M146 100 L410 210"/></circle><circle r="4"><animateMotion dur="4s" repeatCount="indefinite" path="M674 112 L410 210"/></circle></g>
+<g class="zone critical-zone" transform="translate(146 100)" onclick="notify('互联网接入区：31 个高危资产待处置')"><circle r="55"/><circle class="halo" r="66"/><text class="zone-name" y="-5">互联网接入区</text><text class="zone-value" y="18">31 高危 / 86 命中</text><text class="zone-sub" y="34">286 个暴露资产</text></g>
+<g class="zone high-zone" transform="translate(384 78)" onclick="notify('订单生产集群：42 台资产受影响')"><circle r="48"/><text class="zone-name" y="-4">订单生产集群</text><text class="zone-value" y="18">42 台命中</text><text class="zone-sub" y="34">1,824 台主机</text></g>
+<g class="zone safe-zone" transform="translate(674 112)" onclick="notify('办公终端域安全率 98.9%')"><circle r="43"/><text class="zone-name" y="-4">办公终端域</text><text class="zone-value" y="18">98.9% 安全</text><text class="zone-sub" y="34">6,230 台终端</text></g>
+<g class="zone critical-zone" transform="translate(181 325)" onclick="notify('支付核心区：12 台待修复')"><circle r="47"/><circle class="halo" r="58"/><text class="zone-name" y="-4">支付核心区</text><text class="zone-value" y="18">12 台待修复</text><text class="zone-sub" y="34">640 台主机</text></g>
+<g class="zone high-zone" transform="translate(619 326)" onclick="notify('容器平台：19 个风险节点')"><circle r="51"/><text class="zone-name" y="-4">容器平台</text><text class="zone-value" y="18">19 个风险节点</text><text class="zone-sub" y="34">2,116 个节点</text></g>
+<g class="core-zone" transform="translate(410 210)" filter="url(#shadow)"><circle r="72"/><text y="-13">核心生产网络</text><text class="core-value" y="16">12,680</text><text class="core-sub" y="39">总资产 · 417 台受影响</text></g>
+</svg>
+<div class="map-summary"><span><b>5</b> 风险热点</span><span><b>417</b> 受影响资产</span><span><b>324</b> 已防护</span><span><b>68</b> 今日收敛</span></div>
+</div>
+</div>
+<div class="card">
+<div class="title">
+<h3>漏洞影响面排行</h3>
+<span class="pill">实时</span>
+</div>
+<div class="riskbar">
+<span>CVE-2026-123007</span>
+<i style="width:100%">
+</i>
+<b>86</b>
+</div>
+<div class="riskbar">
+<span>CVE-2026-123633</span>
+<i style="width:78%">
+</i>
+<b>67</b>
+</div>
+<div class="riskbar">
+<span>Java 高危漏洞</span>
+<i style="width:63%">
+</i>
+<b>54</b>
+</div>
+<div class="riskbar">
+<span>Linux 内核漏洞</span>
+<i style="width:44%">
+</i>
+<b>38</b>
+</div>
+<div class="riskbar">
+<span>Log4Shell 遗留</span>
+<i style="width:17%">
+</i>
+<b>15</b>
+</div>
+<h3 style="font-size:.9rem;margin-top:25px">风险资产构成</h3>
+<div class="source">
+<span>生产服务器</span>
+<b>48%</b>
+</div>
+<div class="source">
+<span>容器与云主机</span>
+<b>31%</b>
+</div>
+<div class="source">
+<span>办公终端</span>
+<b>14%</b>
+</div>
+<div class="source">
+<span>其他资产</span>
+<b>7%</b>
+</div>
+</div>
+</div>
+</section>
+<section class="view" id="page-rules">
+<div class="head">
+<div>
+<h2>产品规则运营和发布</h2>
+<p>按漏洞检测、入侵检测、防护规则发布三个阶段运营，并匹配不同资产类型</p>
+</div>
+<button class="btn" onclick="notify('新规则草稿已创建')">新建规则</button>
+</div>
+<div class="grid3">
+<div class="card">
+<label>漏洞检测</label>
+<h2>46</h2>
+<small>组件指纹、POC、SCA 检测</small>
+</div>
+<div class="card">
+<label>入侵检测</label>
+<h2>52</h2>
+<small>EDR、HIDS、NDR、SIEM</small>
+</div>
+<div class="card">
+<label>防护规则发布</label>
+<h2>30</h2>
+<small>WAF、EDR 阻断与隔离策略</small>
+</div>
+</div>
+<div class="card" style="margin-top:15px">
+<div class="toolbar">
+<input class="input" id="ruleSearch" placeholder="搜索规则名称、CVE 或资产类型">
+<select class="select" id="ruleStage">
+<option value="">全部运营阶段</option>
+<option>漏洞检测</option>
+<option>入侵检测</option>
+<option>防护规则发布</option>
+</select>
+<select class="select" id="ruleAsset">
+<option value="">全部资产类型</option>
+<option>主机</option><option>Web</option><option>容器</option><option>K8s</option><option>网络</option><option>日志</option>
+</select>
+</div>
+<table class="table">
+<thead>
+<tr>
+<th>规则</th>
+<th>运营阶段</th>
+<th>类型</th>
+<th>支持资产类型</th>
+<th>版本</th>
+<th>覆盖</th>
+<th>状态</th>
+<th>更新时间</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody id="ruleRows">
+<tr><td><b>NGINX HTTP/2 异常帧漏洞检测</b><br><small>RULE-1068</small></td><td><span class="pill">漏洞检测</span></td><td>组件指纹 / POC</td><td>Web服务器 · 网关</td><td>v4</td><td>128/128</td><td><span class="pill amber">检测中</span></td><td>11:08</td><td><button class="btn secondary">查看</button></td></tr>
+<tr><td><b>CVE-2026-123007 请求特征虚拟补丁</b><br><small>RULE-1067</small></td><td><span class="pill green">防护规则发布</span></td><td>WAF 虚拟补丁</td><td>Web应用 · API · 负载均衡</td><td>v3</td><td>286/286</td><td><span class="pill green">已发布</span></td><td>10:58</td><td><button class="btn secondary">查看</button></td></tr>
+<tr><td><b>Oracle Java 高危版本漏洞检测</b><br><small>RULE-1062</small></td><td><span class="pill">漏洞检测</span></td><td>SCA / 组件指纹</td><td>Java主机 · 容器镜像</td><td>v2</td><td>842/910</td><td><span class="pill amber">灰度中</span></td><td>10:18</td><td><button class="btn secondary">查看</button></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="view" id="page-collab">
+<div class="head">
+<div>
+<h2>多端协同播报</h2>
+<p>钉钉、飞书和企业微信作战群连接、卡片模板与自动播报策略</p>
+</div>
+<button class="btn" onclick="notify('已完成三端连接检测')">检测连接</button>
+</div>
+<div class="grid3" id="channels">
+<div class="channel"><div class="channel-meta"><h3>钉钉作战群</h3><span class="pill green">已连接</span></div><p>互动卡片、消息回执与自动战报已启用。</p><small>最后推送：刚刚</small></div>
+<div class="channel"><div class="channel-meta"><h3>飞书应急群</h3><span class="pill green">已连接</span></div><p>长连接、互动卡片与自动战报已启用。</p><small>最后推送：刚刚</small></div>
+<div class="channel"><div class="channel-meta"><h3>企业微信客户群</h3><span class="pill green">已连接</span></div><p>模板卡片与客户群通知分发已启用。</p><small>最后推送：2 分钟前</small></div>
+</div>
+<div class="grid2">
+<div class="card">
+<div class="title">
+<h3>自动播报策略</h3>
+<span class="pill green">已启用</span>
+</div>
+<div class="source">
+<div>
+<strong>任务状态变更</strong>
+<small>认领、修复、复测、关闭</small>
+</div>
+<span class="pill green">实时</span>
+</div>
+<div class="source">
+<div>
+<strong>资产排查进展</strong>
+<small>命中数量或覆盖率变化</small>
+</div>
+<span class="pill">5 分钟合并</span>
+</div>
+<div class="source">
+<div>
+<strong>整点战报</strong>
+<small>业务线排行、逾期与整体进度</small>
+</div>
+<span class="pill">每小时</span>
+</div>
+</div>
+<div class="card">
+<div class="title">
+<h3>战报内容预览</h3>
+<span class="pill">revision 27</span>
+</div>
+<p>
+<b>P0 · NGINX HTTP/2 高危漏洞</b>
+</p>
+<p style="color:var(--muted);font-size:.82rem">排查资产 320 · 命中风险 42 · 已防护 38 · 复测通过 24</p>
+<div class="progress">
+<i style="width:57%">
+</i>
+</div>
+<p style="font-size:.8rem">整体修复进度 57%</p>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+<div class="drawer" id="drawer">
+<div class="drawer-panel">
+<button class="close" onclick="drawer.classList.remove('open')">×</button>
+<div id="detail">
+</div>
+</div>
+</div>
+<div class="toast" id="toast">
+</div>
+<script>
+const $=s=>document.querySelector(s),get=p=>fetch(p).then(r=>r.json()),tenant='019ab3fe-3fe8-71cb-a1dd-2e0bd9df2190',incident='019ab3fe-3fe8-71cb-a1dd-2e0bd9df2191';let tasks=[],selected=null;const names={dashboard:'综合态势',tasks:'应急任务中心',intel:'漏洞情报监控',panorama:'安全漏洞疫情',edr:'主机安全-EDR',rules:'产品规则运营和发布',collab:'多端协同播报'};function go(p){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$('#page-'+p).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('#pageTitle').textContent=names[p];history.replaceState(null,'','#/'+p)}function notify(t){let x=$('#toast');x.textContent=t;x.classList.add('show');setTimeout(()=>x.classList.remove('show'),2200)}async function action(t){await fetch(`/api/v1/incidents/${incident}/timeline/events?tenant_id=${tenant}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({category:'system',action_type:'work_order_state_changed',title:t,summary:'自动化流程已记录并触发后续节点',level:'success'})});notify(t)}document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.page));
+function taskRows(items,target){target.innerHTML=items.map(t=>`<tr data-task="${tasks.indexOf(t)}">
+<td>
+<b>${t.name}</b>
+<br>
+<small>${t.id} · 披露 ${t.due}</small>
+</td>
+<td>${t.business}</td>
+<td>${t.owner}</td>
+<td><b>${t.affected_assets||'-'}</b> 台<br><small>${t.asset_scope||''}</small></td>
+<td><span class="pill ${t.policy_status&&t.policy_status.includes('已发布')?'green':'amber'}">${t.policy_status||'待关联'}</span></td>
+<td>
+<div class="progress">
+<i style="width:${t.progress}%">
+</i>
+</div>
+<small>${t.progress}%</small>
+</td>
+<td>
+<span class="pill ${t.status==='overdue'?'red':'green'}">${t.status_label}</span>
+</td>
+</tr>`).join('')}
+function selectTask(i){selected=tasks[i];document.querySelectorAll('#taskRows tr').forEach((r,n)=>r.classList.toggle('selected',n===i));$('#startAlarm').disabled=$('#remind').disabled=false;$('#startAlarm').textContent='启动该任务应急拉铃';$('#timelineTitle').textContent=selected.id+' 实时进展';const steps=['漏洞情报完成风险确认','完成内部资产指纹碰撞','应急协同关系已建立',selected.status_label,'等待下一流程节点回传'];$('#timeline').innerHTML=steps.map((s,n)=>`<div class="event">
+<time>${10+n*3}:0${n} · ${selected.id}</time>
+<b>${s}</b>
+<p>${n===3?'当前总体进度 '+selected.progress+'%':'流程节点自动运行并同步至作战群'}</p>
+</div>`).join('');$('#detail').innerHTML=`<span class="pill green">${selected.status_label}</span>
+<h2>${selected.name}</h2>
+<p>${selected.id} · 披露于 ${selected.due}</p>
+<div class="detail-grid">
+<div>
+<label>影响范围</label>
+<b>${selected.business}</b>
+</div>
+<div>
+<label>责任团队</label>
+<b>${selected.owner}</b>
+</div>
+<div>
+<label>处置进度</label>
+<b>${selected.progress}%</b>
+</div>
+<div>
+<label>自动播报</label>
+<b>钉钉 / 飞书 / 企微</b>
+</div>
+<div>
+<label>受影响资产</label>
+<b>${selected.affected_assets||'-'} 台</b>
+</div>
+<div>
+<label>产品策略更新</label>
+<b>${selected.policy_status||'待关联'}</b>
+</div>
+<div>
+<label>MTTD / MTTA</label>
+<b>${selected.mttd_minutes||'-'} / ${selected.mtta_minutes||'-'} 分钟</b>
+</div>
+<div>
+<label>MTTR / SLA</label>
+<b>${selected.mttr_hours||'-'} 小时 · ${selected.sla_status||'待评估'}</b>
+</div>
+</div>
+<h3>关联资产范围</h3><p style="color:var(--muted);line-height:1.7">${selected.asset_scope||selected.business}</p>
+<h3>预设流程</h3>
+<div class="steps">
+<span class="done">风险确认</span>
+<span class="done">资产碰撞</span>
+<span>建立作战群</span>
+<span>规则下发</span>
+<span>修复复测</span>
+</div>`;$('#drawer').classList.add('open')}
+async function load(){let[o,ti,intel,assets,rules]=await Promise.all([get('/api/v1/dashboard/overview'),get('/api/v1/incidents/demo/tasks'),get('/api/v1/intelligence'),get('/api/v1/edr/assets'),get('/api/v1/detection-rules')]);tasks=ti.items;const labs=[['intelligence_24h','24h 情报'],['high_risk_pending','高风险待处置'],['affected_assets','受影响资产'],['active_incidents','进行中事件'],['protected_assets','已防护资产'],['overall_progress','整体修复率']];$('#kpis').innerHTML=labs.map(x=>`<div class="card kpi">
+<label>${x[1]}</label>
+<b>${o.kpis[x[0]]}${x[0]==='overall_progress'?'%':''}</b>
+</div>`).join('');taskRows(tasks.slice(0,4),$('#dashTasks'));taskRows(tasks,$('#taskRows'));$('#taskRows').onclick=e=>{let r=e.target.closest('tr');if(r)selectTask(+r.dataset.task)};$('#dashTasks').onclick=()=>go('tasks');$('#intelRows').innerHTML=intel.items.map(x=>`<tr>
+<td>
+<b style="color:${x.severity==='critical'?'var(--red)':'var(--amber)'}">${x.severity.toUpperCase()}</b>
+</td>
+<td>
+<b>${x.title}</b>
+<br>
+<small>${x.id}</small>
+</td>
+<td>${x.source}<br>
+<small>${x.published_at}</small>
+</td>
+<td>${x.confidence}%</td>
+<td>${x.matched_assets}</td>
+<td>
+<span class="pill">${x.status}</span>
+</td>
+</tr>`).join('');$('#sources').innerHTML=['NVD / CVE','CNVD / CNNVD','CISA KEV','厂商安全公告','GitHub Advisory'].map((s,i)=>`<div class="source">
+<div>
+<strong>${s}</strong>
+<small>最近同步 ${i+1} 分钟前</small>
+</div>
+<span class="pill green">正常</span>
+</div>`).join('');let s=assets.summary;$('#assetStats').innerHTML=[['已排查',s.scanned],['受影响',s.affected],['已防护',s.protected],['已修复',s.fixed],['Agent 离线',s.offline]].map(x=>`<div>${x[0]}<b>${x[1]}</b>
+</div>`).join('');$('#assetRows').innerHTML=assets.items.map(x=>`<tr>
+<td>
+<b>${x.hostname}</b>
+<br>
+<small>${x.ip}</small>
+</td>
+<td>${x.business}</td>
+<td>${x.component}</td>
+<td>${x.risk}</td>
+<td>${x.edr}</td>
+<td>${x.protection}</td>
+<td>
+<button class="btn secondary">详情</button>
+</td>
+</tr>`).join('');$('#ruleRows').innerHTML=rules.items.map(x=>`<tr>
+<td>
+<b>${x.name}</b>
+<br>
+<small>${x.id}</small>
+</td>
+<td>${x.type}</td>
+<td>${x.version}</td>
+<td>${x.coverage}</td>
+<td>
+<span class="pill green">${x.status}</span>
+</td>
+<td>${x.updated_at}</td>
+<td>
+<button class="btn secondary">查看</button>
+</td>
+</tr>`).join('');$('#channels').innerHTML=rules.channels.map(x=>`<div class="channel">
+<div class="channel-meta">
+<h3>${x.platform}</h3>
+<span class="pill green">已连接</span>
+</div>
+<p>应用机器人连接正常，互动卡片与自动战报推送已启用。</p>
+<small>最后推送：${x.last_push}</small>
+</div>`).join('')}
+$('#startAlarm').onclick=()=>{if(selected)action(selected.id+' 应急拉铃已启动')};$('#remind').onclick=()=>{if(selected)action('已催办 '+selected.id+' 当前阻塞节点责任人')};$('#taskSearch').oninput=e=>taskRows(tasks.filter(t=>(t.id+t.name+t.owner).toLowerCase().includes(e.target.value.toLowerCase())),$('#taskRows'));let es=new EventSource(`/api/v1/incidents/${incident}/timeline/stream?tenant_id=${tenant}`);es.addEventListener('timeline',e=>{if(selected){let x=JSON.parse(e.data),d=document.createElement('div');d.className='event';d.innerHTML=`<time>${new Date(x.occurred_at).toLocaleTimeString()} · 实时事件</time>
+<b>${x.title}</b>
+<p>${x.summary||''}</p>`;$('#timeline').prepend(d)}});go(location.hash.slice(2)||'dashboard');load();
+</script>
+<script>
+const pageNames={dashboard:'综合态势',tasks:'应急任务中心',intel:'漏洞情报监控',panorama:'安全漏洞疫情',edr:'主机安全-EDR',rules:'产品规则运营和发布',collab:'多端协同播报'};
+const baseGo=go;
+go=function(page){baseGo(page);document.querySelector('#pageTitle').textContent=pageNames[page]||'漏洞应急协同平台'};
+const baseSelectTask=selectTask;
+selectTask=function(index){
+  baseSelectTask(index);
+  const task=tasks[index];
+  const members=[
+    ['张三','安全运营部','应急负责人'],
+    ['李明','基础架构部','主机处置'],
+    ['王倩','业务研发部','研发负责人'],
+    ['陈浩','产品与客户成功部','通告协调']
+  ];
+  document.querySelector('#warRoom').innerHTML=`<div class="war-room-head">
+<b>应急沟通群 · ${task.id}</b>
+<span class="pill green">钉钉群已建立</span>
+</div>${members.map(m=>`<div class="member">
+<span class="avatar">${m[0].slice(0,1)}</span>
+<div>
+<strong>${m[0]} · ${m[2]}</strong>
+<small>${m[1]}</small>
+</div>
+<button class="ding" onclick="notify('正在通过钉钉联系 ${m[0]}')">联系钉钉</button>
+</div>`).join('')}`;
+};
+document.querySelectorAll('.nav button').forEach(button=>button.onclick=()=>go(button.dataset.page));
+</script>
+<style>
+.command-tabs{display:flex;gap:6px;padding:5px;background:#edf3f8;border-radius:9px}.command-tabs button{border:0;background:transparent;color:#60758b;padding:7px 11px;border-radius:7px;cursor:pointer}.command-tabs button.active{background:#fff;color:#236bc4;box-shadow:0 2px 8px #3f66851a}.activity-layout{display:grid;grid-template-columns:minmax(620px,1.45fr) minmax(330px,.55fr);gap:16px;margin-top:15px}.feed-card{min-height:580px}.feed-filter{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.feed{position:relative;padding-left:112px}.feed:before{content:"";position:absolute;left:89px;top:10px;bottom:12px;width:2px;background:#dce6ef}.feed-item{position:relative;padding:12px 0 17px 22px;border-bottom:1px solid #edf1f5}.feed-time{position:absolute;right:calc(100% + 1px);top:14px;width:108px;text-align:right;padding-right:25px;color:#8091a3;font-size:.72rem}.feed-icon{position:absolute;left:-1px;top:12px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e9f3ff;color:#2674d0;border:3px solid #fff;box-shadow:0 0 0 1px #cbdceb;font-size:.72rem}.feed-item strong{font-size:.84rem}.feed-item p{margin:5px 0 0;color:#667b90;font-size:.78rem;line-height:1.55}.feed-quote{background:#f4f7fa;border-left:3px solid #91b8e7;padding:7px 10px;margin-top:7px;color:#415d77;font-size:.76rem}.due-row{padding:12px 0;border-bottom:1px solid #e8eef4}.due-row a{display:block;color:#286dc1;font-size:.8rem;font-weight:600;cursor:pointer}.due-row small{display:flex;justify-content:space-between;margin-top:5px;color:#7b8fa2}.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.quick{border:1px solid #d8e3ed;background:#f8fbfd;border-radius:8px;padding:11px;text-align:left;color:#38546d;cursor:pointer}.quick b{display:block;font-size:.78rem}.quick small{color:#7a8c9e}
+</style>
+<script>
+document.querySelector('.top').insertAdjacentHTML('beforeend',`<div class="command-tabs">
+<button class="active" onclick="go('dashboard')">活动总览</button>
+<button onclick="go('tasks')">进行中事件</button>
+<button onclick="go('tasks')">我的任务</button>
+<button onclick="go('panorama')">漏洞疫情</button>
+</div>`);
+document.querySelector('#page-dashboard').innerHTML=`
+  <div class="head">
+<div>
+<h2>应急活动总览</h2>
+<p>集中查看实时动态、临期任务、自动化执行和风险收敛情况</p>
+</div>
+<button class="btn" onclick="notify('活动流与态势数据已刷新')">刷新活动流</button>
+</div>
+<table hidden>
+<tbody id="dashTasks">
+</tbody>
+</table>
+  <div class="kpis" id="kpis">
+</div>
+  <div class="activity-layout">
+    <div class="card feed-card">
+<div class="feed-filter">
+<div>
+<h3 style="margin:0">实时活动流</h3>
+<small style="color:var(--muted)">SOAR、EDR、规则平台与协同群事件</small>
+</div>
+<select class="select">
+<option>全部动态</option>
+<option>漏洞情报</option>
+<option>资产排查</option>
+<option>修复处置</option>
+<option>协同播报</option>
+</select>
+</div>
+<div class="feed">
+      <div class="feed-item">
+<span class="feed-time">刚刚</span>
+<i class="feed-icon">报</i>
+<strong>系统自动更新 NGINX 应急战报</strong>
+<p>CVE-2026-123007 排查覆盖提升至 86 台，钉钉、飞书群卡片已同步刷新。</p>
+<div class="feed-quote">风险资产 86 · 已防护 64 · 待升级 22</div>
+</div>
+      <div class="feed-item">
+<span class="feed-time">2 分钟前</span>
+<i class="feed-icon">人</i>
+<strong>王倩认领订单业务线修复节点</strong>
+<p>研发负责人已在钉钉作战群确认，预计 14:30 完成灰度升级。</p>
+</div>
+      <div class="feed-item">
+<span class="feed-time">6 分钟前</span>
+<i class="feed-icon">盾</i>
+<strong>WAF 虚拟补丁完成全量下发</strong>
+<p>互联网接入区 286 个防护对象已生效，当前未观察到误拦截。</p>
+<div class="feed-quote">规则 RULE-1067 · 覆盖率 100% · 命中可疑请求 17 次</div>
+</div>
+      <div class="feed-item">
+<span class="feed-time">12 分钟前</span>
+<i class="feed-icon">资</i>
+<strong>EDR 完成 Java 资产指纹碰撞</strong>
+<p>CVE-2026-60370 命中 54 台主机，其中生产环境 31 台、预发环境 23 台。</p>
+</div>
+      <div class="feed-item">
+<span class="feed-time">28 分钟前</span>
+<i class="feed-icon">情</i>
+<strong>高危漏洞情报完成自动研判</strong>
+<p>LLM 提取受影响版本与利用条件，风险置信度 98%，自动启动应急拉铃。</p>
+</div>
+    </div>
+</div>
+    <aside>
+<div class="card">
+<div class="title">
+<h3>临期与阻塞任务</h3>
+<span class="pill red">5 项</span>
+</div>
+      <div class="due-row">
+<a onclick="go('tasks')">NGINX 边缘节点完成版本升级</a>
+<small>
+<span>基础架构部 · 李明</span>
+<b style="color:var(--red)">今天 14:30</b>
+</small>
+</div>
+      <div class="due-row">
+<a onclick="go('tasks')">支付核心区 Linux 内核重启复测</a>
+<small>
+<span>支付研发部 · 周杰</span>
+<b style="color:var(--amber)">今天 16:00</b>
+</small>
+</div>
+      <div class="due-row">
+<a onclick="go('tasks')">Java 中间件受影响版本确认</a>
+<small>
+<span>中间件部 · 刘洋</span>
+<b>明天 10:00</b>
+</small>
+</div>
+      <div class="due-row">
+<a onclick="go('tasks')">Log4j 遗留风险豁免到期复核</a>
+<small>
+<span>日志平台 · 孙晨</span>
+<b>11 月 22 日</b>
+</small>
+</div>
+    </div>
+<div class="card" style="margin-top:15px">
+<div class="title">
+<h3>快捷工作区</h3>
+<span class="pill green">自动化正常</span>
+</div>
+<div class="quick-grid">
+<button class="quick" onclick="go('tasks')">
+<b>应急任务</b>
+<small>7 个进行中</small>
+</button>
+<button class="quick" onclick="go('intel')">
+<b>最新情报</b>
+<small>24h 新增 186</small>
+</button>
+<button class="quick" onclick="go('panorama')">
+<b>漏洞疫情</b>
+<small>417 台受影响</small>
+</button>
+<button class="quick" onclick="go('rules')">
+<b>规则运营</b>
+<small>7 条重点规则</small>
+</button>
+</div>
+</div>
+</aside>
+  </div>`;
+</script>
+<style>
+.intel-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:11px;margin-bottom:15px}.intel-stat{position:relative;overflow:hidden}.intel-stat:after{content:"";position:absolute;right:-16px;bottom:-20px;width:62px;height:62px;border-radius:50%;background:#eaf3ff}.intel-stat label{display:block;color:var(--muted);font-size:.75rem}.intel-stat b{display:block;font-size:1.55rem;margin:7px 0 2px}.intel-stat small{color:#74879a;font-size:.7rem}.node-contact{display:flex;align-items:center;gap:9px;margin-top:9px;padding:8px 10px;background:#f7faff;border:1px solid #e0eaf3;border-radius:8px}.node-contact .avatar{flex:0 0 30px}.node-contact-info{flex:1}.node-contact-info strong{display:block;font-size:.75rem}.node-contact-info small{color:var(--muted);font-size:.68rem}.ding-logo{width:31px;height:31px;border:0;border-radius:8px;background:#1677ff;color:#fff;font-weight:800;cursor:pointer;box-shadow:0 3px 8px #1677ff30}.ding-logo:hover{background:#0869e8}.chat-mask{display:none;position:fixed;inset:0;background:#17324a50;z-index:60}.chat-mask.open{display:block}.ding-chat{position:absolute;right:32px;bottom:28px;width:390px;background:#f5f7f9;border-radius:14px;overflow:hidden;box-shadow:0 22px 60px #18344f55}.chat-head{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#1677ff;color:#fff}.chat-head .avatar{background:#fff;color:#1677ff}.chat-head strong{display:block;font-size:.86rem}.chat-head small{opacity:.82}.chat-close{margin-left:auto;border:0;background:none;color:#fff;font-size:1.3rem;cursor:pointer}.chat-body{height:255px;padding:18px;background:#eef2f5}.bubble{max-width:82%;background:#fff;border-radius:4px 12px 12px 12px;padding:10px 12px;font-size:.78rem;line-height:1.55;box-shadow:0 2px 6px #34516b12}.bubble.me{margin:15px 0 0 auto;background:#d8edff;border-radius:12px 4px 12px 12px}.chat-input{display:flex;gap:8px;padding:12px;background:#fff}.chat-input input{flex:1;border:1px solid #cad8e4;border-radius:8px;padding:9px}.chat-input button{border:0;border-radius:8px;background:#1677ff;color:#fff;padding:0 16px;cursor:pointer}
+</style>
+<div class="chat-mask" id="dingChat" onclick="if(event.target===this)closeDingChat()">
+<div class="ding-chat">
+<div class="chat-head">
+<span class="avatar" id="chatAvatar">张</span>
+<div>
+<strong id="chatName">张三</strong>
+<small id="chatDept">安全运营部 · 应急负责人</small>
+</div>
+<button class="chat-close" onclick="closeDingChat()">×</button>
+</div>
+<div class="chat-body" id="chatBody">
+<div class="bubble">你好，我已收到该应急节点，会及时同步处置进展。</div>
+</div>
+<div class="chat-input">
+<input id="chatInput" value="请同步当前节点的最新处置进展">
+<button onclick="sendDingMessage()">发送</button>
+</div>
+</div>
+</div>
+<script>
+document.querySelector('#page-intel .head').insertAdjacentHTML('afterend',`<div class="intel-stats">
+<div class="card intel-stat">
+<label>本年度高危漏洞总数</label>
+<b>1,286</b>
+<small>同比上升 18.6%</small>
+</div>
+<div class="card intel-stat">
+<label>当前重点关注漏洞</label>
+<b style="color:var(--red)">7</b>
+<small>其中 P0 级 5 个</small>
+</div>
+<div class="card intel-stat">
+<label>已完成应急漏洞</label>
+<b style="color:var(--green)">164</b>
+<small>年度闭环率 92.7%</small>
+</div>
+<div class="card intel-stat">
+<label>平均自动研判时间</label>
+<b>2.8<span style="font-size:.8rem"> 分钟</span>
+</b>
+<small>较人工缩短 86%</small>
+</div>
+<div class="card intel-stat">
+<label>资产碰撞命中率</label>
+<b>14.2%</b>
+<small>417 台资产待处置</small>
+</div>
+</div>`);
+const timelineSelectTask=selectTask;
+selectTask=function(index){
+  timelineSelectTask(index);
+  document.querySelector('#warRoom').style.display='none';
+  const task=tasks[index];
+  const commanders=[['周启明','应急总指挥','安全管理部'],['林晓','通信协调员','安全运营部'],['赵磊','技术负责人','安全研发部'],['王倩','业务协调员','业务研发部']];
+  document.querySelector('#commandTeam').innerHTML=`<div class="command-team-head"><div><b>应急指挥组</b><small>${task.id} · 钉钉作战群在线</small></div><button class="meeting-btn" onclick="startDingMeeting('${task.id}')">▣ 一键拉会</button></div><div class="commander-grid">${commanders.map(person=>`<div class="commander"><span class="avatar">${person[0].slice(0,1)}</span><div><strong>${person[0]}</strong><small>${person[1]} · ${person[2]}</small></div><button class="ding-logo" title="钉钉联系 ${person[0]}" onclick="openDingChat('${person[0]}','${person[2]}','${person[1]}')">钉</button></div>`).join('')}</div>`;
+  const nodes=[
+    ['漏洞情报完成风险确认','张三','安全运营部','应急负责人','已完成'],
+    ['完成内部资产指纹碰撞','李明','基础架构部','资产排查负责人','已完成'],
+    ['产品检测规则完成发布','赵磊','安全研发部','规则负责人','执行中'],
+    [task.status_label,'王倩','业务研发部','修复负责人','进行中'],
+    ['修复验证与风险关闭','陈浩','产品与客户成功部','通告协调人','待开始']
+  ];
+  document.querySelector('#timeline').innerHTML=nodes.map((n,i)=>`<div class="event">
+<time>${10+i*3}:0${i} · ${task.id}</time>
+<b>${n[0]}</b>
+<p>${i===3?'当前总体进度 '+task.progress+'%':'流程节点自动运行并同步至应急群'} · ${n[4]}</p>
+<div class="node-contact">
+<span class="avatar">${n[1].slice(0,1)}</span>
+<div class="node-contact-info">
+<strong>${n[1]} · ${n[3]}</strong>
+<small>${n[2]}</small>
+</div>
+<button class="ding-logo" title="打开钉钉会话" onclick="openDingChat('${n[1]}','${n[2]}','${n[3]}')">钉</button>
+</div>
+</div>`).join('');
+};
+function openDingChat(name,dept,role){document.querySelector('#chatName').textContent=name;document.querySelector('#chatDept').textContent=dept+' · '+role;document.querySelector('#chatAvatar').textContent=name.slice(0,1);document.querySelector('#chatBody').innerHTML=`<div class="bubble">你好，我是${name}，负责当前应急节点。我已收到任务，会及时同步处置进展。</div>`;document.querySelector('#dingChat').classList.add('open')}
+function closeDingChat(){document.querySelector('#dingChat').classList.remove('open')}
+function sendDingMessage(){const input=document.querySelector('#chatInput');if(!input.value.trim())return;document.querySelector('#chatBody').insertAdjacentHTML('beforeend',`<div class="bubble me">${input.value}</div>`);notify('钉钉消息已发送给 '+document.querySelector('#chatName').textContent);input.value=''}
+function startDingMeeting(taskId){notify(taskId+' 钉钉应急会议已创建，指挥组成员正在入会');setTimeout(()=>openDingChat('应急作战群','钉钉群会议','视频会议 · 4 人已加入'),500)}
+</script>
+<script>
+async function loadModule(url,render,onError){try{const response=await fetch(url);if(!response.ok)throw new Error('HTTP '+response.status);render(await response.json())}catch(error){console.error(url,error);if(onError)onError(error)}}
+function moduleError(target,message){if(target)target.innerHTML=`<tr>
+<td colspan="8" style="padding:28px;text-align:center;color:var(--red)">${message}，请稍后刷新重试</td>
+</tr>`}
+function renderPeriodSummary(data){const summary=data.summary,metrics=summary.metrics;document.querySelector('#taskStats').innerHTML=[[summary.label+'高危漏洞',summary.high_risk],[summary.label+'启动应急',summary.emergency_started],[summary.label+'完成应急',summary.completed],['当前进行中',summary.in_progress],['受影响资产',summary.affected_assets]].map(item=>`<div>${item[0]}<b>${item[1]}</b></div>`).join('');document.querySelector('#responseMetrics').innerHTML=[['MTTD · 平均发现时间',metrics.mttd_minutes+' 分钟','目标 ≤ 5 分钟'],['MTTA · 平均响应时间',metrics.mtta_minutes+' 分钟','目标 ≤ 10 分钟'],['MTTC · 平均控制时间',metrics.mttc_minutes+' 分钟','目标 ≤ 60 分钟'],['MTTR · 平均修复时间',metrics.mttr_hours+' 小时','目标 ≤ 8 小时'],['应急 SLA 达成率',metrics.sla_rate+'%',summary.label+'目标 ≥ 90%']].map(item=>`<div><label>${item[0]}</label><b>${item[1]}</b><small>${item[2]}</small></div>`).join('')}
+async function switchMetricPeriod(period,button){document.querySelectorAll('.period-switch button').forEach(item=>item.classList.toggle('active',item===button));button.disabled=true;try{const response=await fetch('/api/v1/incidents/demo/tasks?period='+period);if(!response.ok)throw new Error();renderPeriodSummary(await response.json());notify('已切换为'+button.textContent+'指标')}catch(error){notify('指标加载失败，请稍后重试')}finally{button.disabled=false}}
+function hydrateAllModules(){
+  loadModule('/api/v1/dashboard/overview',data=>{const labels=[['intelligence_24h','24h 情报'],['high_risk_pending','高风险待处置'],['affected_assets','受影响资产'],['active_incidents','进行中事件'],['protected_assets','已防护资产'],['overall_progress','整体修复率']];document.querySelector('#kpis').innerHTML=labels.map(item=>`<div class="card kpi">
+<label>${item[1]}</label>
+<b>${data.kpis[item[0]]}${item[0]==='overall_progress'?'%':''}</b>
+</div>`).join('')});
+  loadModule('/api/v1/incidents/demo/tasks',data=>{tasks=data.items;renderPeriodSummary(data);taskRows(tasks,document.querySelector('#taskRows'));const table=document.querySelector('#taskRows');table.onclick=event=>{const row=event.target.closest('tr');if(row)selectTask(Number(row.dataset.task))};document.querySelector('#taskSearch').oninput=event=>taskRows(tasks.filter(task=>(task.id+task.name+task.owner+task.asset_scope+task.policy_status).toLowerCase().includes(event.target.value.toLowerCase())),table)},()=>moduleError(document.querySelector('#taskRows'),'应急案例加载失败'));
+  loadModule('/api/v1/intelligence',data=>{const target=document.querySelector('#intelRows');target.innerHTML=data.items.map(item=>`<tr>
+<td>
+<b style="color:${item.severity==='critical'?'var(--red)':'var(--amber)'}">${item.severity.toUpperCase()}</b>
+</td>
+<td>
+<b>${item.title}</b>
+<br>
+<small>${item.id}</small>
+</td>
+<td>${item.source}<br>
+<small>${item.published_at}</small>
+</td>
+<td>${item.confidence}%</td>
+<td>
+<b>${item.matched_assets}</b> 台</td>
+<td>
+<span class="pill ${item.status.includes('处置')||item.status.includes('升级')?'red':''}">${item.status}</span>
+</td>
+</tr>`).join('');document.querySelector('#page-intel .head p').textContent=`已加载 ${data.items.length} 条重点情报，统一接入、去重、研判并追踪处置`},()=>moduleError(document.querySelector('#intelRows'),'漏洞情报加载失败'));
+  loadModule('/api/v1/edr/assets',data=>{const summary=data.summary;document.querySelector('#assetStats').innerHTML=[['已排查',summary.scanned],['受影响',summary.affected],['已防护',summary.protected],['已修复',summary.fixed],['Agent 离线',summary.offline]].map(item=>`<div>${item[0]}<b>${item[1]}</b>
+</div>`).join('');document.querySelector('#assetRows').innerHTML=data.items.map(item=>`<tr>
+<td>
+<b>${item.hostname}</b>
+<br>
+<small>${item.ip}</small>
+</td>
+<td>${item.business}</td>
+<td>${item.component}</td>
+<td>${item.risk}</td>
+<td>
+<span class="pill ${item.edr==='在线'?'green':'red'}">${item.edr}</span>
+</td>
+<td>${item.protection}</td>
+<td>
+<button class="btn secondary" onclick="notify('正在查看 ${item.hostname} 资产详情')">详情</button>
+</td>
+</tr>`).join('')},()=>moduleError(document.querySelector('#assetRows'),'EDR 资产加载失败'));
+  loadModule('/api/v1/detection-rules',data=>{const renderRules=()=>{const keyword=document.querySelector('#ruleSearch').value.toLowerCase(),stage=document.querySelector('#ruleStage').value,asset=document.querySelector('#ruleAsset').value;const items=data.items.filter(item=>(!keyword||(item.name+item.id+item.asset_types).toLowerCase().includes(keyword))&&(!stage||item.stage===stage)&&(!asset||item.asset_types.includes(asset)));document.querySelector('#ruleRows').innerHTML=items.map(item=>`<tr>
+<td>
+<b>${item.name}</b>
+<br>
+<small>${item.id}</small>
+</td>
+<td><span class="pill ${item.stage==='防护规则发布'?'green':item.stage==='入侵检测'?'amber':''}">${item.stage}</span></td>
+<td>${item.type}</td>
+<td><small>${item.asset_types}</small></td>
+<td>${item.version}</td>
+<td>${item.coverage}</td>
+<td>
+<span class="pill ${item.status==='已发布'?'green':'amber'}">${item.status}</span>
+</td>
+<td>${item.updated_at}</td>
+<td>
+<button class="btn secondary" onclick="notify('正在查看 ${item.id} 规则详情')">查看</button>
+</td>
+</tr>`).join('')||'<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--muted)">没有匹配的产品规则</td></tr>'};renderRules();document.querySelector('#ruleSearch').oninput=renderRules;document.querySelector('#ruleStage').onchange=renderRules;document.querySelector('#ruleAsset').onchange=renderRules;document.querySelector('#channels').innerHTML=data.channels.map(item=>`<div class="channel">
+<div class="channel-meta">
+<h3>${item.platform}</h3>
+<span class="pill green">已连接</span>
+</div>
+<p>机器人连接正常，互动卡片、消息回执与自动战报已启用。</p>
+<small>最后推送：${item.last_push}</small>
+</div>`).join('')},()=>{moduleError(document.querySelector('#ruleRows'),'检测规则加载失败');document.querySelector('#channels').innerHTML='<div class="card">协同通道加载失败</div>'});
+}
+hydrateAllModules();
+</script>
+<style>
+.epidemic-map{border:1px solid #dce8f1;border-radius:12px;background:linear-gradient(145deg,#f8fbff,#f1f7fb);overflow:hidden}.map-toolbar{height:44px;display:flex;align-items:center;gap:17px;padding:0 14px;border-bottom:1px solid #e1eaf2;background:#fff;color:#60758b;font-size:.7rem}.map-toolbar b{margin-left:auto;color:#7b8da0;font-weight:500}.legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.legend-dot.critical{background:#dc4c58}.legend-dot.high{background:#e99a35}.legend-dot.safe{background:#27a47b}.topology{display:block;width:100%;height:365px}.links path{fill:none;stroke:#afc5d8;stroke-width:1.5;stroke-dasharray:5 5}.flow circle{fill:#438bdc}.zone{cursor:pointer;filter:drop-shadow(0 5px 7px #335b791f);transition:transform .2s}.zone:hover{transform:scale(1.05)}.zone>circle:first-child{stroke-width:2}.critical-zone>circle:first-child{fill:#fff1f2;stroke:#dc5a65}.high-zone>circle:first-child{fill:#fff8eb;stroke:#e9a342}.safe-zone>circle:first-child{fill:#ebf8f3;stroke:#31a881}.zone .halo{fill:none;stroke:#e05b66;stroke-width:1;opacity:.25;animation:mapPulse 2s infinite}.zone text{text-anchor:middle;pointer-events:none}.zone-name{font-size:12px;font-weight:700;fill:#29445d}.zone-value{font-size:11px;font-weight:700;fill:#536f87}.zone-sub{font-size:9px;fill:#8294a4}.core-zone circle{fill:url(#coreGradient);stroke:#fff;stroke-width:5}.core-zone text{text-anchor:middle;fill:#fff;font-size:13px;font-weight:700}.core-zone .core-value{font-size:28px}.core-zone .core-sub{font-size:10px;font-weight:500;opacity:.9}.map-summary{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #dce7f0;background:#fff}.map-summary span{padding:11px;text-align:center;color:#728599;font-size:.7rem;border-right:1px solid #e5edf4}.map-summary span:last-child{border:0}.map-summary b{display:block;color:#29465f;font-size:1rem;margin-bottom:2px}@keyframes mapPulse{0%{r:56;opacity:.35}100%{r:72;opacity:0}}
+</style>
+<style>
+.task-layout>*{min-width:0}.timeline-card{min-width:0;overflow:hidden}.command-team{width:100%;min-width:0;margin:10px 0 14px;padding:12px;background:linear-gradient(145deg,#f5f9ff,#f8fbfd);border:1px solid #d8e6f2;border-radius:10px;overflow:hidden}.command-team-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.command-team-head>div{min-width:0;overflow:hidden}.command-team-head b{display:block;font-size:.84rem;white-space:nowrap}.command-team-head small{display:block;color:var(--muted);font-size:.68rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meeting-btn{flex:0 0 auto;border:0;border-radius:7px;background:#1677ff;color:#fff;padding:7px 10px;font-size:.72rem;cursor:pointer;white-space:nowrap}.meeting-btn:disabled{background:#bdcad5}.commander-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-top:10px}.commander{width:100%;min-width:0;display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:7px;align-items:center;padding:8px;background:#fff;border:1px solid #e1eaf2;border-radius:8px;overflow:hidden}.commander>div{min-width:0}.commander strong{display:block;font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.commander small{display:block;max-width:100%;color:var(--muted);font-size:.62rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.commander .ding-logo{width:27px;height:27px;font-size:.7rem;flex:0 0 auto}
+</style>
+<style>
+.brand{padding:2px 8px 18px;font-size:initial;line-height:normal}.brand-main{display:flex;align-items:center;gap:10px;white-space:nowrap}.brand-main i{flex:0 0 36px;width:36px;height:36px;display:grid;place-items:center;padding:0;margin:0;border-radius:10px;font-size:1rem}.brand-main strong{font-size:.98rem;letter-spacing:.01em;color:#243b53}.brand-meta{display:flex;align-items:center;gap:7px;margin:10px 0 7px 46px}.brand-meta em{display:inline-flex;margin:0;padding:3px 7px;border-radius:5px;background:#eaf3ff;color:#216bc5;font-style:normal;font-size:.64rem;font-weight:700;letter-spacing:.04em}.brand-meta span{color:#8a9aaa;font-size:.62rem;font-weight:500}.brand small{display:block;margin:0 0 0 46px;color:#778a9d;font-size:.64rem;font-weight:500;line-height:1.65;letter-spacing:.01em}
+</style>
+<style>
+.feed{padding-left:105px}.feed:before{left:104px}.feed-item{padding:12px 0 17px 36px}.feed-icon{left:-15px;top:11px;width:30px;height:30px}.feed-time{width:96px;padding-right:17px}.feed-item strong{display:block;line-height:1.45;padding-top:1px}.feed-item p,.feed-quote{margin-left:0}
+</style>
+<style>
+.brand{padding:2px 8px 13px}.brand-main{gap:9px}.brand-main i{flex-basis:32px;width:32px;height:32px;border-radius:8px;font-size:.88rem}.brand-copy{min-width:0}.brand-copy strong{display:block;font-size:.91rem;line-height:1.25;white-space:nowrap}.brand .brand-copy small{display:block;margin:3px 0 0;padding:0;color:#73879a;font-size:.59rem;line-height:1.2;white-space:nowrap;letter-spacing:.02em}.brand-meta{display:none}
+</style>
+<style>
+.metric-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:-3px 0 15px}.metric-strip>div{position:relative;background:#fff;border:1px solid #dce7f0;border-radius:10px;padding:12px 13px;box-shadow:0 4px 13px #45627c0c}.metric-strip>div:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:linear-gradient(#2f80ed,#25a989)}.metric-strip label{display:block;color:#6f8396;font-size:.68rem}.metric-strip b{display:block;margin:5px 0 3px;color:#29465e;font-size:1.03rem}.metric-strip small{color:#8798a8;font-size:.62rem}
+</style>
+<style>
+.period-bar{display:flex;align-items:center;justify-content:space-between;margin:2px 0 10px}.period-bar b{display:block;font-size:.84rem}.period-bar small{display:block;color:var(--muted);font-size:.66rem;margin-top:2px}.period-switch{display:flex;padding:3px;background:#eaf0f5;border-radius:8px}.period-switch button{min-width:44px;border:0;background:transparent;color:#667b8f;border-radius:6px;padding:6px 10px;font-size:.72rem;cursor:pointer}.period-switch button.active{background:#fff;color:#216bc5;font-weight:700;box-shadow:0 2px 7px #3c5f7d1a}.period-switch button:disabled{opacity:.65}
+</style>
+</body>
+</html>
