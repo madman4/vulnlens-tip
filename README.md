@@ -10,14 +10,34 @@
 
 ---
 
+## 界面预览
+
+### 安全运营与应急态势大盘 (Executive Posture & Ops Command)
+<img src="./docs/screenshots/01-executive-dashboard.png" alt="安全运营与应急态势大盘" width="100%" />
+
+### 全网热点情报与企业组件应急研判 (Hot Intel Radar)
+<img src="./docs/screenshots/02-hot-intel.png" alt="全网热点情报与企业组件应急研判" width="100%" />
+
+### 漏洞趋势大盘 (Vulnerability Trends & Analytics)
+<img src="./docs/screenshots/03-vuln-trends.png" alt="漏洞趋势大盘" width="100%" />
+
+### 厂商与技术生态风险 (Finviz 风格热力图 & OSV)
+<img src="./docs/screenshots/04-vendors-treemap.png" alt="厂商与技术生态风险" width="100%" />
+
+### 应急响应与自动化处置指挥台 (SOAR War Room)
+<img src="./docs/screenshots/05-soar-war-room.png" alt="应急响应与自动化处置指挥台" width="100%" />
+
+### AI 安全规则工坊 (AI Defense Studio)
+<img src="./docs/screenshots/06-ai-studio.png" alt="AI安全规则工坊" width="100%" />
+
+---
+
 ## 一、全链路核心功能一览
 
 ### 0. 全局总览：安全运营与应急态势大盘(Executive Posture & Ops Command)
 - **高热应急播报跑马灯**：基于「媒体舆情热度 + 利用难度 + 企业常用组件白名单 + CISA KEV/EPSS」综合权重实时滚动展示最需应急的高危漏洞，支持悬停暂停与一键发起应急。
 - **全链路闭环态势总览**：一屏聚合展示**情报监测与预警 → 应急响应处置(SOAR) → 检测·防护·遥感监控**核心指标，包含全库CVE规模、活跃应急事件、工单闭环率、MTTR平均修复时长、AI三阶段规则覆盖度及最新安全媒体速递。
 - **快速下钻与一键立案**：大盘直接支持点击高热漏洞一键发起SOAR应急响应，或跳转任意活跃事件作战室跟进处置进度。
-
-<img src="./docs/screenshots/00-executive-dashboard.jpg" alt="安全运营与应急态势大盘" width="100%" />
 
 ---
 
@@ -28,8 +48,6 @@
 - **实时舆情聚合与综合评分**：自动抓取`BleepingComputer`、`The Hacker News`、`Wiz Blog`、`Google Cloud Security`、`Reddit r/netsec`、`Reddit r/cybersecurity`、`Ars Technica`、`Wired`等主流安全媒体RSS，结合页面点击热度、PoC成熟度、网络可达性与EPSS/KEV计算**炒作热度(`hype_score`)**、**利用难度(`exploit_ease_score`)**与**应急优先级(`emergency_score`)**。
 - **AI智能研判与一键立案**：支持调用已配置的DeepSeek/OpenAI等大模型对单个高热CVE做实战利用难度与应急建议研判，并支持一键启动SOAR应急响应。
 
-<img src="./docs/screenshots/01-hot-intel.jpg" alt="全网热点情报与企业组件应急研判" width="100%" />
-
 #### 2. 漏洞趋势大盘(Vulnerability Trends Dashboard)
 - **固定核心KPI卡片**：历史全库漏洞总数、当前自然年（2026）累计、每日实际新增高/超危、每日实际更新漏洞数、CISA KEV与公开PoC统计。
 - **动态时间维度切换**：支持按**日/周/月/季度/年度**切换统计口径，自动联动下方分析图表。
@@ -37,31 +55,21 @@
 - **三环概览+扁平化三维度交叉韦恩图**：直观统计`Pre-NVD待补全`、`新增`、`更新`及`可修复(Solvable) × 公开利用(Exploit) × 远程利用(Remote)`交叉态势，点击任意区域直接下钻。
 - **月度优先处置高危态势表与多维度分布**：包含CVSS V3、CVSS V2、EPSS利用概率、PoC证据链层级、漏洞等级、CWE与OSV生态分布。
 
-<img src="./docs/screenshots/01-dashboard.jpg" alt="漏洞趋势大盘" width="100%" />
-
 #### 3. 全量漏洞情报库与全局秒搜(Vulnerability Library)
 - 支持`Cmd/Ctrl+K`快捷唤起全局即时搜索（按CVE-ID、厂商、组件、CWE、关键词检索），支持**日/周/月/年度（含具体年份/月份/自然周/单日选择器）**与**热门厂商/全部厂商**组合筛选，并实时展示**7张筛选统计KPI卡片**（总数、超危、高危、中危、低危、CISA KEV、含公开PoC）。
 - **实时回源补全**：搜索任意标准`CVE-YYYY-NNNN+`编号时，若本地库尚未收录，后端自动实时查询`CVEProject/cvelistV5`、Google OSV与FIRST EPSS并自动入库展示。
 - **全维度详情抽屉**：展示CVSS V3/V2评分、EPSS利用概率、CISA KEV标记、**Google OSV精准受影响版本区间**、分层**PoC证据链**（Tier 1 CISA KEV → Tier 2 Nuclei/Exploit-DB → Tier 3 PoC-in-GitHub），并支持一键发起SOAR应急响应或跳转AI规则工坊。
 
-<img src="./docs/screenshots/02-vuln-library.jpg" alt="全量漏洞情报库" width="100%" />
-
 #### 4. PoC证据链与实战高危库(Exploits & CISA KEV)
 - 聚焦全库已存在公开利用代码或已被CISA KEV确认在野利用的高危漏洞（41,914+条），支持按`CISA KEV`、`Exploit-DB`、`Nuclei`、`GitHub PoC`证据链层级与OSV生态精准筛选。
-
-<img src="./docs/screenshots/02b-poc-kev.jpg" alt="PoC证据链与实战高危库" width="100%" />
 
 #### 5. 厂商与技术生态风险(Vendors & OSV)
 - **Finviz风格厂商漏洞热力图(Treemap)**：深碳灰底框+7级高/超危占比发散色阶（红高危 → 灰中性 → 绿低危），色块面积代表漏洞规模，支持按**全部/日/周/月/季度/年度**与**漏洞总数/超高危/KEV在野/公开PoC**切换维度、一键隐藏`Unknown`及切换`Top 40/60/100`，顶部右侧实时展示筛选后的风险等级统计，点击色块直接下钻查看该厂商全部CVE。
 - **OSV开源生态分布**：统计`npm`、`PyPI`、`Go`、`Maven`、`NuGet`、`Packagist`、`RubyGems`、`crates.io`等生态受影响漏洞规模。
 
-<img src="./docs/screenshots/03-vendors-treemap.jpg" alt="厂商与技术生态风险Finviz热力图" width="100%" />
-
 #### 6. 高危漏洞预警订阅中心(Alert Subscriptions)
 - 支持**钉钉、飞书、企业微信、短信、邮件**5大通知通道。
 - 支持自定义触发条件（如仅推送超危/CISA KEV/高EPSS/特定厂商或组件）、一键测试推送与完整`alert_logs`推送审计。
-
-<img src="./docs/screenshots/04-alerts.png" alt="高危漏洞预警订阅中心" width="100%" />
 
 ---
 
@@ -77,8 +85,6 @@
 - **企业资产台账(CMDB)碰撞与工单闭环**：维护企业主机/IP/组件版本/EDR/WAF状态，立案时自动匹配受影响资产并生成处置工单，支持查看工单详情、状态流转（待认领 → 已认领 → WAF虚拟补丁已防护 → 补丁已升级 → 复测已验证）及重启事件自动重置验证态。
 - **三阶段AI规则卡片与SSE实时时间线**：作战室将关联规则清晰分为**「01 检测 → 02 防护 → 03 监控安全事件」**三类卡片并标注适用产品；底部通过Redis Pub/Sub + SSE实时推送时间线，凸显时间、责任人与处置进展。
 
-<img src="./docs/screenshots/07-soar-war-room.jpg" alt="应急响应与自动化处置指挥台" width="100%" />
-
 ---
 
 ### 03 检测·防护·遥感监控
@@ -89,12 +95,8 @@
 - 支持一次勾选多种规则类型（**WAF/ModSecurity虚拟补丁、Suricata/Snort IDS流量规则、Nuclei无害资产检测模板、Sigma SIEM日志规则、Python自动化合规巡检脚本**），按任务队列依次执行并实时展示`PENDING/RUNNING/OK/已入库复用/FAILED`状态。
 - 生成结果自动归档至本地规则库并与SOAR应急事件自动联动，同一CVE+规则类型自动命中复用，避免重复消耗Token。
 
-<img src="./docs/screenshots/05-ai-studio.jpg" alt="AI安全规则工坊" width="100%" />
-
 #### 9. 数据源配置与同步维护中心(Data Source Management)
 - 可视化管理7大官方数据源与自定义源，支持Cron同步周期配置、启停开关、手动触发全量/增量同步及`sync_logs`同步历史追踪。
-
-<img src="./docs/screenshots/06-sync-center.jpg" alt="数据源配置与同步维护中心" width="100%" />
 
 #### 10. 账号认证、登录审计与实时系统监控
 - **真实账号体系**：支持新账号注册与密码登录、服务端动态SVG图形验证码、`scrypt`随机加盐密码存储、SHA-256令牌会话管理与完整`login_audit_logs`访问审计。
