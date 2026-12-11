@@ -1,4 +1,4 @@
-# VulnLens TIP — 企业级全量漏洞情报、态势感知与应急响应闭环平台
+# VulnLens TIP — 企业级全量漏洞情报、态势感知与应急响应平台
 
 > **VulnLens Threat Intelligence & Posture Platform (TIP + SOAR)**
 
