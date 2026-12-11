@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import os
 import time
 import urllib.parse
 from datetime import UTC, datetime
@@ -24,7 +25,7 @@ from secops_soar.infrastructure.database import (
 )
 
 
-def _check_safe_url(raw_url: str) -> str:
+def _check_safe_url(raw_url: str, *, enforce_allowlist: bool = False) -> str:
     url = (raw_url or "").strip()
     if not url:
         raise ValueError("未配置目标URL，请先在编排步骤中填入真实Webhook或API地址")
@@ -41,6 +42,12 @@ def _check_safe_url(raw_url: str) -> str:
     except ValueError as exc:
         if "安全策略拦截" in str(exc):
             raise
+    if enforce_allowlist:
+        allow_raw = os.environ.get("SOAR_CALLBACK_ALLOWLIST", "").strip()
+        if allow_raw:
+            allowed = [a.strip().lower() for a in allow_raw.split(",") if a.strip()]
+            if not any(host == a or host.endswith(f".{a}") for a in allowed):
+                raise ValueError(f"安全策略拦截：目标域名 {host} 不在 SOAR_CALLBACK_ALLOWLIST 白名单中")
     return url
 
 
@@ -411,7 +418,7 @@ async def execute_playbook_steps(
                     )
 
                 elif st_type == "http_callback":
-                    url = _check_safe_url(str(cfg.get("url") or ""))
+                    url = _check_safe_url(str(cfg.get("url") or ""), enforce_allowlist=True)
                     method = str(cfg.get("method") or "POST").upper()
                     if method not in ("GET", "POST", "PUT", "PATCH"):
                         method = "POST"

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { pool } from '../db.js';
 
 const ALLOWED_ALERT_HOSTS = {
   dingtalk: ['oapi.dingtalk.com'],
@@ -147,22 +148,48 @@ export function maskAlertConfig(config = {}) {
 }
 
 /**
- * Optional Bearer token authentication for admin/write APIs.
- * Active automatically when ADMIN_API_TOKEN is configured in environment.
+ * Unified Bearer token & RBAC session authentication for admin/write APIs.
+ * Active when REQUIRE_AUTH=true or ADMIN_API_TOKEN is configured in environment.
+ * Accepts either ADMIN_API_TOKEN or a valid logged-in admin session token from auth_sessions.
  */
-export function requireAdminAuth(req, res, next) {
+export async function requireAdminAuth(req, res, next) {
   const configuredToken = (process.env.ADMIN_API_TOKEN || '').trim();
-  if (!configuredToken) return next();
+  const requireAuth = String(process.env.REQUIRE_AUTH || '').toLowerCase() === 'true';
+  if (!configuredToken && !requireAuth) return next();
 
   const authHeader = String(req.headers.authorization || '');
   const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!provided) {
-    return res.status(401).json({ error: 'Unauthorized: missing Bearer token' });
+    return res.status(401).json({ error: 'Unauthorized: please sign in or provide a Bearer token' });
   }
-  const a = Buffer.from(provided);
-  const b = Buffer.from(configuredToken);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return res.status(403).json({ error: 'Forbidden: invalid admin token' });
+
+  if (configuredToken) {
+    const a = Buffer.from(provided);
+    const b = Buffer.from(configuredToken);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return next();
+    }
   }
-  return next();
+
+  try {
+    const tokenHash = crypto.createHash('sha256').update(provided).digest('hex');
+    const { rows } = await pool.query(
+      `SELECT u.id, u.username, u.role
+       FROM auth_sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = $1 AND s.expires_at > NOW() AND u.status = 'active'
+       LIMIT 1`,
+      [tokenHash]
+    );
+    if (!rows.length) {
+      return res.status(401).json({ error: 'Unauthorized: invalid or expired session token' });
+    }
+    if (rows[0].role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden: admin role required for this operation' });
+    }
+    req.authUser = rows[0];
+    return next();
+  } catch (err) {
+    return next(err);
+  }
 }
